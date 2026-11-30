@@ -1,110 +1,144 @@
-# ColdMailer.Ai
+# ColdMailerAI
 
-An AI-powered cold-email generator. Users describe what they want, and the app generates polished cold emails using Google Gemini — with iterative refinement, email history, subscription plans, and payments.
+Full-stack TypeScript AI cold outreach platform — combining contextual cold email generation (**Google Gemini**), contact & list management, OAuth2/SMTP email account connections, multi-step automated outreach campaigns, AI-classified reply inbox, multi-tenant workspaces, and Razorpay billing.
 
-This is a full-stack monorepo containing two applications:
-
-| App | Folder | Description |
-| --- | --- | --- |
-| **Frontend** | [`Frontend/`](./Frontend) | React 19 + Vite single-page app (landing site, auth, generation workspace, history, payments). |
-| **Backend** | [`backend/`](./backend) | Express 5 REST API (auth, AI generation, history, payments, contact form). |
+> **Branch:** `feat/multiple-leads-v2`  
+> **Architecture:** Monorepo containing a React + Vite + TypeScript frontend (`Frontend/`) and a Node.js + Express + MongoDB + TypeScript API & background worker (`backend/`).
 
 ---
 
 ## Table of Contents
 
-- [Features](#features)
-- [Architecture](#architecture)
+- [Core Features](#core-features)
 - [Tech Stack](#tech-stack)
+- [Project Structure](#project-structure)
 - [Prerequisites](#prerequisites)
 - [Getting Started](#getting-started)
-  - [1. Clone the repository](#1-clone-the-repository)
-  - [2. Backend setup](#2-backend-setup)
-  - [3. Frontend setup](#3-frontend-setup)
 - [Environment Variables](#environment-variables)
 - [Available Scripts](#available-scripts)
-- [API Reference](#api-reference)
+- [Frontend Routes](#frontend-routes)
+- [Backend API Reference](#backend-api-reference)
 - [Plans & Usage Limits](#plans--usage-limits)
-- [AI Generation & Model Fallback](#ai-generation--model-fallback)
-- [Project Structure](#project-structure)
-- [Security](#security)
+- [AI Generation Pipeline](#ai-generation-pipeline)
+- [Security & Reliability](#security--reliability)
 - [Deployment](#deployment)
 
 ---
 
-## Features
+## Core Features
 
-- **Authentication** — email/password sign-up & sign-in plus Google OAuth. JWT access tokens are issued as HTTP-only cookies and in the response body.
-- **AI email generation** — prompt-based cold-email generation with a tuned system prompt and iterative, chat-style refinement.
-- **Model fallback** — automatically retries across multiple Gemini models for resilience against rate limits/quota errors.
-- **Email history** — persist, browse (paginated), refine, and delete previously generated emails per user.
-- **Plans & usage limits** — free and paid plans with monthly generation limits and per-email regeneration caps.
-- **Payments** — Razorpay checkout, signature verification, payment history, failure handling, and webhook processing.
-- **Marketing site** — landing page with pricing, FAQ, testimonials, and a contact form (delivered via email).
-- **Security hardening** — Helmet CSP, CORS allow-list, global rate limiting, and centralized error handling.
+### AI Email Studio & Contextual Drafting
+- **Single Email Generator (`/generate-email`)**: Draft cold outreach emails by prompt, recipient context, tone, email type, and template style, with voice input (`react-speech-recognition`) and optional reference image uploads (PNG/JPEG/WEBP up to 10 MB).
+- **7-Pillar Contextual AI (`aiIntelligence.service.ts`)**: Generates single or batch emails tailored to each contact using stored contact data, company info, campaign objective, tone, sender profile, previous conversation history, and active campaign step context.
+- **Email History & Direct Sending**: Edit, regenerate within plan revision limits, copy, export CSV, mark as sent, or send directly through a connected mailbox (`POST /api/v1/email/:id/send`).
 
----
+### Contacts CRM & Smart Lists (`/dashboard/leads`)
+- **Contact Management**: Create, update, tag, categorize, and inspect individual contact timelines (`/dashboard/leads/:leadId`) with custom follow-up tracking.
+- **CSV Import & Async Import Jobs**: Client-side CSV parsing (`papaparse`) with preview mapping and asynchronous background import processing (`ImportJob`) with crash/restart job recovery.
+- **Email Deliverability Verification**: Validate contact email syntax, check against known disposable email domains, and verify DNS/MX records (`POST /api/v1/lead/:leadId/verify-email`).
+- **Smart Lists (Segments)**: Build dynamic filter-based segments (`/api/v1/segments`) with live rule preview before saving.
+- **Bulk Operations**: Bulk tagging, bulk delete, CSV export, asynchronous contextual batch generation (`BatchJob`), and bulk campaign enrollment.
 
-## Architecture
+### Email Accounts / Mailboxes (`/dashboard/mailboxes`)
+- **Provider Support**: Connect **Gmail** (Google OAuth2), **Outlook** (Microsoft Graph OAuth2), or **Custom SMTP / IMAP** accounts.
+- **Encrypted Credentials & Token Refresh**: OAuth tokens and SMTP/IMAP credentials are stored separately (`MailboxCredential`) encrypted with **AES-256-GCM** and automatically refreshed before expiry.
+- **Connection Testing & Quotas**: Verify SMTP/OAuth connectivity, send test emails, and track daily sending limits.
 
-```
-┌─────────────────────┐        HTTPS / JWT        ┌─────────────────────┐
-│      Frontend       │  ───────────────────────▶ │       Backend       │
-│  React + Vite SPA   │  ◀─────────────────────── │   Express REST API  │
-└─────────────────────┘        JSON responses      └──────────┬──────────┘
-                                                               │
-                          ┌────────────────────────────────────┼────────────────────────┐
-                          ▼                                     ▼                        ▼
-                   ┌────────────┐                     ┌──────────────────┐      ┌────────────────┐
-                   │  MongoDB   │                     │  Google Gemini   │      │    Razorpay    │
-                   │ (Mongoose) │                     │   (AI models)    │      │   (payments)   │
-                   └────────────┘                     └──────────────────┘      └────────────────┘
-```
+### Automated Campaigns / Sequences (`/dashboard/sequences`)
+- **Multi-Step Cadences**: Build ordered sequence steps (`Sequence`, `SequenceStep`, `SequenceEnrollment`) with configurable delays, step history, and status controls (`draft`, `active`, `paused`, etc.).
+- **Reply-Aware Execution**: Automatically halts or updates contact enrollment state when an inbound reply is received.
+- **Background Sending Engine**: Queues and dispatches emails via `SendJob` and records `EmailEvent` telemetry, powered by an interval poller inside the API server (every 10s) and a standalone worker (`npm run worker`, every 5s), with retry support for failed jobs.
 
-The frontend talks to the backend over a single axios instance (`Frontend/src/utils/api.js`) using the base URL from `VITE_BASE_URL`. Requests carry a `Bearer` token and cookies; a `401` on a protected route clears the token and redirects to sign-in.
+### Inbox & Replies (`/dashboard/inbox`)
+- **Multi-Source Inbound Capture**: Ingest replies via public webhooks (`/api/v1/inbound/webhook`), periodic IMAP/Gmail sync (30s poller or on-demand `/sync`), and reply simulation (`/simulate`) for testing.
+- **AI Reply Classification**: Categorizes inbound messages into `interested`, `meeting_request`, `objection`, `out_of_office`, `wrong_person`, `not_interested`, `unsubscribe`, `neutral`, or `unknown`, complete with sentiment, confidence score, summary, and suggested next action (with automatic heuristic fallback if LLM quota is reached).
+
+### Workspaces, Notifications, Community & Billing
+- **Multi-Tenant Workspaces**: Workspace resolution via `X-Workspace-Id`, workspace switching, and member invitations.
+- **In-App Notifications**: Real-time unread count badge and notification feed (`NotificationBell`).
+- **Dashboard & Profile Settings (`/dashboard`, `/dashboard/profile`)**: Light-first SaaS dashboard with dark mode toggle (`ThemeProvider`), plus Profile, Preferences, Security, and Plan & Billing tabs.
+- **Razorpay Subscriptions**: Integrated order creation, payment signature verification, payment history, failure recording, and raw-body webhook handling.
+- **Community Templates (`/community`)**: Curated outreach prompts and templates across multiple outreach categories.
 
 ---
 
 ## Tech Stack
 
-### Frontend
+| Layer | Technologies |
+| :--- | :--- |
+| **Frontend** | React 19, TypeScript, Vite 6, Tailwind CSS 3, Radix UI, Redux Toolkit, TanStack React Query v5, React Router DOM v7, Axios, React Hook Form, PapaParse, `@react-oauth/google`, React Helmet Async |
+| **Backend** | Node.js (ESM), Express 5, TypeScript (`tsx`), MongoDB & Mongoose 8, Zod, Multer, Helmet, `express-rate-limit`, `bcryptjs`, `jsonwebtoken` |
+| **AI & Messaging** | Google Generative AI (`@google/generative-ai`), `googleapis`, `google-auth-library`, `imapflow`, `mailparser`, `nodemailer` |
+| **Payments** | Razorpay Node SDK (`razorpay`) |
+| **Testing** | Vitest, Testing Library (`@testing-library/react`), Supertest, `mongodb-memory-server` |
 
-| Area | Technology |
-| --- | --- |
-| Framework | [React 19](https://react.dev/) |
-| Build tool | [Vite 6](https://vite.dev/) |
-| Routing | [React Router DOM 7](https://reactrouter.com/) |
-| State | [Redux Toolkit](https://redux-toolkit.js.org/) + [React Redux](https://react-redux.js.org/) |
-| Styling | [Tailwind CSS](https://tailwindcss.com/), [tailwind-merge](https://github.com/dcastil/tailwind-merge), `tailwindcss-animate` |
-| UI | [Radix UI](https://www.radix-ui.com/), [shadcn-style components](https://ui.shadcn.com/), [lucide-react](https://lucide.dev/) |
-| Forms | [react-hook-form](https://react-hook-form.com/) |
-| HTTP | [axios](https://axios-http.com/) |
-| Auth | [@react-oauth/google](https://github.com/MomenSherif/react-oauth), [jwt-decode](https://github.com/auth0/jwt-decode) |
+---
 
-### Backend
+## Project Structure
 
-| Area | Technology |
-| --- | --- |
-| Runtime | [Node.js](https://nodejs.org/) (ES Modules) |
-| Framework | [Express 5](https://expressjs.com/) |
-| Database | [MongoDB](https://www.mongodb.com/) via [Mongoose 8](https://mongoosejs.com/) |
-| AI | [Google Generative AI (Gemini)](https://ai.google.dev/) |
-| Auth | [jsonwebtoken](https://github.com/auth0/node-jsonwebtoken), [bcryptjs](https://github.com/dcodeIO/bcrypt.js), [google-auth-library](https://github.com/googleapis/google-auth-library-nodejs) |
-| Payments | [Razorpay](https://razorpay.com/docs/) |
-| Validation | [Zod](https://zod.dev/) |
-| Email | [Nodemailer](https://nodemailer.com/) |
-| Security | [helmet](https://helmetjs.github.io/), [express-rate-limit](https://github.com/express-rate-limit/express-rate-limit), [cors](https://github.com/expressjs/cors), [cookie-parser](https://github.com/expressjs/cookie-parser) |
+```text
+ColdMailer/
+├── AGENTS.md                       # Workspace engineering & UI design rules
+├── README.md                       # Root project documentation (this file)
+├── Frontend/
+│   ├── index.html
+│   ├── package.json
+│   ├── tailwind.config.js
+│   ├── tsconfig.json
+│   ├── vite.config.ts
+│   ├── vercel.json
+│   └── src/
+│       ├── App.tsx                 # Route definitions & protected route guards
+│       ├── main.tsx                # Providers (Helmet, Google OAuth, Redux, Query, Tooltip)
+│       ├── components/             # UI & feature modules (auth, common, community, dashboard, email, layout, leads, payment, sequences, ui)
+│       ├── context/                # Redux store, authSlice, ThemeContext, SidebarContext, UpgradeModalContext
+│       ├── data/                   # Landing, FAQ, pricing, testimonials & prompt suggestions
+│       ├── helpers/                # Auth/token helpers & tests
+│       ├── hooks/                  # React Query hooks (leads, mailboxes, sequences, inbound, segments, email, user, payment, notifications)
+│       ├── landing/                # Marketing landing sections
+│       ├── lib/                    # QueryClient, email extraction/processing utilities & tests
+│       ├── loaders/                # Skeletons & loading states
+│       ├── pages/                  # Route pages (Dashboard, Leads, LeadDetail, Mailboxes, Sequences, SequenceDetail, InboxReplies, BatchHistory, GenerateEmail, Profile, Community, etc.)
+│       ├── test/                   # Vitest test setup
+│       ├── types/                  # Shared TypeScript interfaces
+│       └── utils/                  # Axios client, CSV export, clipboard, error & storage helpers
+└── backend/
+    ├── package.json
+    ├── tsconfig.json
+    ├── vitest.config.js
+    ├── vercel.json
+    └── src/
+        ├── app.ts                  # Express app, Helmet/CORS/rate-limit/raw webhook middleware & router mounts
+        ├── index.ts                # Server entrypoint, DB connection, recovery hooks & polling intervals
+        ├── loadEnv.ts              # Loads backend/.env before app initialization
+        ├── config/                 # Gemini fallback models, Google OAuth client, Payment plans, Razorpay client
+        ├── constants/              # Single & contextual AI prompt templates
+        ├── controllers/            # Request handlers for all 13 API modules
+        ├── data/                   # Seeded community email templates
+        ├── database/               # Mongoose connection pool setup
+        ├── middlewares/            # Auth JWT, Workspace resolution, Idempotency, Multer uploads, Webhooks, Logging, Errors
+        ├── models/                 # Mongoose schemas (User, Workspace, Lead, LeadCategory, Segment, Email, BatchJob, ImportJob, Mailbox, MailboxCredential, Sequence, SequenceStep, SequenceEnrollment, SendJob, EmailEvent, InboundEmail, FollowUp, Activity, Notification, Contact, IdempotencyKey)
+        ├── repositories/           # Data-access repositories
+        ├── routes/                 # Express routers
+        ├── scripts/                # Operational & diagnostic scripts (setTestPlan, healMailboxes, diagnoseSending, etc.)
+        ├── services/               # Business logic (AI, AI intelligence, email verification, OAuth, SMTP/Gmail/Outlook sending, inbound sync, reply classification, sequence execution, queues)
+        ├── test/                   # Vitest API & integration tests
+        ├── types/                  # Express request augmentation (`express.d.ts`)
+        ├── utils/                  # AES-256-GCM encryption, logger, plan limits, segment query builder, SSRF validator, tokens, cookies
+        ├── validators/             # Zod & request validation schemas
+        └── workers/                # Standalone background worker (`workerRunner.ts`)
+```
 
 ---
 
 ## Prerequisites
 
-- [Node.js](https://nodejs.org/) 18+ (recommended 20+) and npm
-- A [MongoDB](https://www.mongodb.com/) instance (local or Atlas)
-- A [Google AI Studio](https://aistudio.google.com/) API key (Gemini)
-- A [Google Cloud OAuth 2.0](https://console.cloud.google.com/apis/credentials) client ID (Google login)
-- A [Razorpay](https://dashboard.razorpay.com/) account (payments)
-- SMTP credentials, e.g. a Gmail app password (contact form)
+- **Node.js** `>= 18.x` and **npm**
+- **MongoDB** (local instance or MongoDB Atlas connection URI)
+- **Google Gemini API key** (`GEMINIAPIKEY`)
+- *(Optional)* **Google Cloud OAuth2 credentials** (for Sign-In with Google and Gmail mailbox connections)
+- *(Optional)* **Microsoft Entra / Azure AD App credentials** (for Outlook / Microsoft Graph mailbox connections)
+- *(Optional)* **Razorpay account keys** (for checkout orders and webhook verification)
 
 ---
 
@@ -113,8 +147,8 @@ The frontend talks to the backend over a single axios instance (`Frontend/src/ut
 ### 1. Clone the repository
 
 ```bash
-git clone <your-repo-url>
-cd ColdMailer-React
+git clone https://github.com/Krushna03/ColdMailer.Ai.git
+cd ColdMailer
 ```
 
 ### 2. Backend setup
@@ -124,106 +158,77 @@ cd backend
 npm install
 ```
 
-Create a `.env` file in `backend/` (see [Environment Variables](#environment-variables)), then start the server:
+Create `backend/.env` using the [Backend Environment Variables](#backend-backendenv) reference below, then start the development API server:
 
 ```bash
-# Development (auto-reload via nodemon)
 npm run dev
-
-# Production
-npm start
 ```
 
-The API runs on `http://localhost:<PORT>` (default `5000`) and connects to MongoDB on boot.
+The API server listens on `http://localhost:5000` (or `process.env.PORT`) and automatically runs startup recovery for interrupted import/send jobs along with background polling for sequence enrollments, send jobs, and active mailbox inbound sync.
+
+*(Optional)* To run the dedicated queue/sequence worker process separately:
+
+```bash
+npm run worker
+```
 
 ### 3. Frontend setup
 
-Open a second terminal:
+Open a new terminal from the repository root:
 
 ```bash
 cd Frontend
 npm install
 ```
 
-Create a `.env` file in `Frontend/` (see [Environment Variables](#environment-variables)), then start the dev server:
+Create `Frontend/.env` using the [Frontend Environment Variables](#frontend-frontendenv) reference below, then start Vite:
 
 ```bash
 npm run dev
 ```
 
-The app runs on [http://localhost:5173](http://localhost:5173) by default.
-
-> Start the backend first so the frontend can reach the API.
+The frontend runs at `http://localhost:5173`.
 
 ---
 
 ## Environment Variables
 
-### Backend — `backend/.env`
-
-```bash
-# Server
-PORT=5000
-NODE_ENV=development
-CLIENT_URL=http://localhost:5173
-
-# Database (database name "coldmailer" is appended automatically)
-MONGODB_URI=mongodb://127.0.0.1:27017
-
-# JWT
-ACCESS_TOKEN_SECRET=your-access-token-secret
-ACCESS_TOKEN_EXPIRY=1d
-REFRESH_TOKEN_SECRET=your-refresh-token-secret
-REFRESH_TOKEN_EXPIRY=10d
-
-# Google OAuth
-GOOGLE_CLIENT_ID=your-google-oauth-client-id
-
-# Google Gemini
-GEMINIAPIKEY=your-gemini-api-key
-
-# Razorpay
-RAZORPAY_KEY_ID=your-razorpay-key-id
-RAZORPAY_KEY_SECRET=your-razorpay-key-secret
-RAZORPAY_WEBHOOK_SECRET=your-razorpay-webhook-secret
-
-# Contact form (Nodemailer / SMTP)
-EMAIL_USER=your-email@gmail.com
-EMAIL_PASS=your-email-app-password
-```
+### Backend (`backend/.env`)
 
 | Variable | Required | Description |
-| --- | --- | --- |
-| `PORT` | Yes | Port the server listens on. |
-| `NODE_ENV` | Recommended | `production` enables secure cookies and hides internal error details. |
-| `CLIENT_URL` | Yes | Frontend origin allowed by CORS (localhost origins are also allowed by default). |
-| `MONGODB_URI` | Yes | MongoDB base URI. The `coldmailer` database is appended automatically. |
-| `ACCESS_TOKEN_SECRET` / `ACCESS_TOKEN_EXPIRY` | Yes | Signing secret and lifetime for access tokens. |
-| `REFRESH_TOKEN_SECRET` / `REFRESH_TOKEN_EXPIRY` | Yes | Signing secret and lifetime for refresh tokens. |
-| `GOOGLE_CLIENT_ID` | Yes | Google OAuth client ID used to verify ID tokens. |
-| `GEMINIAPIKEY` | Yes | Google Gemini API key. |
-| `RAZORPAY_KEY_ID` / `RAZORPAY_KEY_SECRET` | Yes* | Razorpay API credentials. |
-| `RAZORPAY_WEBHOOK_SECRET` | Yes* | Secret used to verify Razorpay webhook signatures. |
-| `EMAIL_USER` / `EMAIL_PASS` | Yes* | SMTP credentials for the contact form. |
+| :--- | :---: | :--- |
+| `PORT` | No | API server port (defaults to `5000`) |
+| `NODE_ENV` | No | `development`, `production`, or `test` |
+| `MONGODB_URI` | Yes | MongoDB base connection string (`/coldmailer` database is appended) |
+| `CLIENT_URL` | Yes | Allowed frontend origin (e.g., `http://localhost:5173`) & default OAuth redirect base |
+| `ACCESS_TOKEN_SECRET` | Yes | Secret used to sign access JWTs and OAuth state parameters |
+| `ACCESS_TOKEN_EXPIRY` | No | Access JWT lifetime (e.g., `1d`) |
+| `REFRESH_TOKEN_SECRET` | Yes | Secret used to sign refresh JWTs |
+| `REFRESH_TOKEN_EXPIRY` | No | Refresh JWT lifetime (e.g., `7d`) |
+| `ENCRYPTION_KEY` | Recommended | 64-char hex key (or passphrase hashed to 256-bit) for AES-256-GCM mailbox credential encryption; falls back to derived `ACCESS_TOKEN_SECRET` in local dev |
+| `GEMINIAPIKEY` | Yes | Google Gemini API key used by `@google/generative-ai` |
+| `GOOGLE_CLIENT_ID` | Optional | Google OAuth Client ID for user sign-in (also used as fallback for Gmail mailbox OAuth) |
+| `GOOGLE_CLIENT_SECRET` | Optional | Google OAuth Client Secret fallback for Gmail mailbox OAuth |
+| `GMAIL_CLIENT_ID` | Optional | Dedicated Gmail mailbox OAuth Client ID (falls back to `GOOGLE_CLIENT_ID`) |
+| `GMAIL_CLIENT_SECRET` | Optional | Dedicated Gmail mailbox OAuth Client Secret (falls back to `GOOGLE_CLIENT_SECRET`) |
+| `GMAIL_MAILBOX_REDIRECT_URI` | Optional | Gmail OAuth callback URL (falls back to `GMAIL_REDIRECT_URI` or `${CLIENT_URL}/dashboard/mailboxes`) |
+| `GMAIL_REDIRECT_URI` | Optional | Alternate Gmail OAuth redirect URI |
+| `MICROSOFT_CLIENT_ID` | Optional | Microsoft OAuth Client ID for Outlook mailboxes (alias: `AZURE_CLIENT_ID`) |
+| `MICROSOFT_CLIENT_SECRET` | Optional | Microsoft OAuth Client Secret (aliases: `AZURE_CLIENT_SECRET`, `MICROSOFT_SECRET`, `AZURE_SECRET`) |
+| `MICROSOFT_REDIRECT_URI` | Optional | Outlook OAuth callback URL (defaults to `${CLIENT_URL}/dashboard/mailboxes`) |
+| `RAZORPAY_KEY_ID` | Optional | Razorpay API Key ID |
+| `RAZORPAY_KEY_SECRET` | Optional | Razorpay API Key Secret |
+| `RAZORPAY_WEBHOOK_SECRET` | Optional | Razorpay webhook HMAC verification secret |
+| `TEST_ACCOUNT_EMAIL` | Optional | Comma-separated email(s) authorized for the internal `TESTING` plan (alias: `DEVELOPER_EMAIL`) |
+| `LOG_LEVEL` | No | Logger level: `debug`, `info`, `warn`, `error` |
+| `LOG_FORMAT` | No | Set to `json` for structured JSON logs |
 
-\* Required only for the corresponding feature (payments / contact form).
-
-### Frontend — `Frontend/.env`
-
-```bash
-# Base URL of the backend API (no trailing slash)
-VITE_BASE_URL=http://localhost:5000
-
-# Google OAuth Client ID (must match the backend's GOOGLE_CLIENT_ID)
-VITE_GOOGLE_CLIENT_ID=your-google-oauth-client-id
-```
+### Frontend (`Frontend/.env`)
 
 | Variable | Required | Description |
-| --- | --- | --- |
-| `VITE_BASE_URL` | Yes | Base URL of the backend REST API. |
-| `VITE_GOOGLE_CLIENT_ID` | Yes | Google OAuth 2.0 client ID used by `GoogleOAuthProvider`. |
-
-> Vite only exposes variables prefixed with `VITE_` to the client. Restart the dev server after editing `.env`.
+| :--- | :---: | :--- |
+| `VITE_BASE_URL` | Yes | Backend API base URL (e.g., `http://localhost:5000`) |
+| `VITE_GOOGLE_CLIENT_ID` | Optional | Google OAuth Client ID passed to `GoogleOAuthProvider` |
 
 ---
 
@@ -231,153 +236,116 @@ VITE_GOOGLE_CLIENT_ID=your-google-oauth-client-id
 
 ### Frontend (`Frontend/`)
 
-| Script | Description |
-| --- | --- |
-| `npm run dev` | Start the Vite dev server with HMR. |
-| `npm run build` | Produce an optimized production build in `dist/`. |
-| `npm run preview` | Serve the production build locally. |
-| `npm run lint` | Run ESLint across the project. |
+| Script | Command | Description |
+| :--- | :--- | :--- |
+| `dev` | `vite` | Start Vite development server |
+| `build` | `vite build` | Build production bundle into `Frontend/dist/` |
+| `typecheck` | `tsc --noEmit` | Run TypeScript type checking |
+| `lint` | `eslint .` | Run ESLint across the frontend |
+| `preview` | `vite preview` | Preview the production Vite build |
+| `test` | `vitest run` | Run frontend unit/component tests |
+| `test:watch` | `vitest` | Run Vitest in watch mode |
+| `test:ui` | `vitest --ui` | Open interactive Vitest UI |
 
 ### Backend (`backend/`)
 
-| Script | Description |
-| --- | --- |
-| `npm run dev` | Start the server with `nodemon` (auto-reload). |
-| `npm start` | Start the server with `node`. |
-| `npm run build` | Runs `npm install` (used by hosting platforms). |
+| Script | Command | Description |
+| :--- | :--- | :--- |
+| `dev` | `tsx watch src/index.ts` | Start Express API with live TypeScript watch |
+| `dev:nodemon` | `nodemon src/index.ts` | Alternative watch runner using Nodemon |
+| `typecheck` | `tsc --noEmit` | Run TypeScript type checking |
+| `start` | `tsx src/index.ts` | Start API server once |
+| `worker` | `tsx src/workers/workerRunner.ts` | Start standalone background worker (imports, sequences, send queue) |
+| `test` | `vitest run` | Run backend integration & unit tests (`mongodb-memory-server` + `supertest`) |
+| `test:watch` | `vitest` | Run Vitest in watch mode |
+| `set-test-plan` | `tsx src/scripts/setTestPlan.ts` | Utility script to assign developer/test plans |
 
 ---
 
-## API Reference
+## Frontend Routes
 
-Base path: `/api/v1`. Protected endpoints require a valid JWT sent as a `Bearer` token in the `Authorization` header or as an `accessToken` cookie.
+### Public Routes
+- `/` — Landing page
+- `/sign-in` — User sign-in (email/password & Google OAuth)
+- `/sign-up` — User registration
+- `/community` — Community email templates showcase
 
-### Health
+### Protected Routes (Authenticated)
+- `/generate-email` — AI Email Generator studio
+- `/email/:id` — Generated email editor, revisions & direct send view
+- `/email/history/:id` — User email generation history
+- `/dashboard` — Overview stats, quick actions & recent activity
+- `/dashboard/leads` — Contacts CRM, CSV import, smart lists & bulk actions
+- `/dashboard/leads/:leadId` — Contact profile, deliverability status, sequences & timeline
+- `/dashboard/mailboxes` — Connected email accounts (Gmail, Outlook, SMTP)
+- `/dashboard/sequences` — Campaigns list & builder
+- `/dashboard/sequences/:sequenceId` — Campaign steps, enrollments & sending queue monitor
+- `/dashboard/inbox` — Inbound replies inbox & AI classification view
+- `/dashboard/batches` — Bulk email batch job history
+- `/dashboard/profile` — Settings (`profile`, `preferences`, `security`, `billing` tabs)
+- *(Legacy redirects)* `/leads` -> `/dashboard/leads`, `/payment` -> `/dashboard/profile?tab=billing`, `/dashboard/pricing` -> `/dashboard/profile?tab=billing`
 
-| Method | Endpoint | Auth | Description |
-| --- | --- | --- | --- |
-| `GET` | `/health` | Public | Service health & uptime. |
+---
 
-### User & Auth — `/api/v1/user`
+## Backend API Reference
 
-| Method | Endpoint | Auth | Description |
-| --- | --- | --- | --- |
-| `POST` | `/register` | Public | Register a new user (validated). |
-| `POST` | `/login` | Public | Log in with email & password (validated). |
-| `GET` | `/getCurrentUser` | Protected | Get the authenticated user. |
-| `POST` | `/logout` | Protected | Log out (clears cookie & refresh token). |
-| `GET` | `/google/callback` | Public | Verify a Google OAuth ID token and log in/register. |
-| `GET` | `/get-user-count` | Public | Total registered user count. |
+All workspace-scoped mutation routes support `X-Workspace-Id` (for multi-workspace selection) and `Idempotency-Key` / `X-Idempotency-Key` headers to prevent duplicate execution.
 
-### Email — `/api/v1/email`
-
-| Method | Endpoint | Auth | Description |
-| --- | --- | --- | --- |
-| `POST` | `/generate-email` | Protected | Generate a new cold email from a prompt. |
-| `POST` | `/update-email` | Protected | Regenerate/update an email with modifications. |
-| `GET` | `/get-user-email-history` | Protected | Paginated email history (`?limit=&page=`). |
-| `PATCH` | `/update-email-history` | Protected | Append an iterative refinement to an email. |
-| `DELETE` | `/delete-email` | Protected | Delete an email. |
-| `GET` | `/usage` | Protected | Current plan usage summary. |
-
-### Payment — `/api/v1/payment`
-
-| Method | Endpoint | Auth | Description |
-| --- | --- | --- | --- |
-| `GET` | `/plans` | Public | List available subscription plans. |
-| `POST` | `/create-order` | Protected | Create a Razorpay order. |
-| `POST` | `/verify-payment` | Protected | Verify payment signature & activate plan (validated). |
-| `GET` | `/history` | Protected | Payment history for the user. |
-| `POST` | `/failure` | Protected | Record a failed payment attempt. |
-| `POST` | `/webhook` | Razorpay | Razorpay webhook (raw body, signature-verified). |
-
-### Contact — `/api/v1/contact`
-
-| Method | Endpoint | Auth | Description |
-| --- | --- | --- | --- |
-| `POST` | `/new-contact` | Public | Send a contact-form message via email. |
+| Module | Base Path | Key Endpoints |
+| :--- | :--- | :--- |
+| **System** | `/`, `/api/v1/system` | `GET /health`, `GET /metrics` |
+| **Auth & Users** | `/api/v1/user` | `POST /register`, `POST /login`, `GET /getCurrentUser`, `POST /logout`, `GET /google/callback`, `GET /get-user-count` |
+| **Workspaces** | `/api/v1/workspaces` | `GET /`, `POST /`, `GET /:workspaceId`, `PATCH /:workspaceId/switch`, `POST /:workspaceId/members` |
+| **Email & AI** | `/api/v1/email` | `POST /generate-email`, `GET /ai-context/:leadId`, `POST /ai-contextual-generate`, `POST /ai-batch-contextual-generate`, `POST /generate-batch`, `GET/POST /batch-jobs`, `GET/DELETE /batch-jobs/:jobId`, `POST /update-email`, `GET /get-user-email-history`, `PATCH /update-email-history`, `DELETE /delete-email`, `GET /usage`, `PATCH /:id/mark-sent`, `PATCH /:id/unmark-sent`, `POST /:id/send`, `GET /:id` |
+| **Contacts / Leads** | `/api/v1/lead` | `POST /create`, `POST /bulk-create`, `POST /import-job`, `GET /import-jobs`, `GET /import-jobs/:jobId`, `GET /get-user-leads`, `DELETE /delete-lead`, `DELETE /bulk-delete`, `GET /tags`, `POST /bulk-tag`, `GET/POST /categories`, `DELETE /categories/:categoryId`, `POST /:leadId/verify-email`, `POST /:leadId/follow-ups`, `PATCH/DELETE /:leadId/follow-ups/:followUpId`, `GET/PATCH /:leadId` |
+| **Smart Lists (Segments)** | `/api/v1/segments` | `GET /`, `POST /`, `POST /preview`, `GET/PATCH/DELETE /:segmentId`, `GET /:segmentId/leads` |
+| **Email Accounts (Mailboxes)** | `/api/v1/mailboxes` | `GET /`, `POST /smtp`, `GET /oauth/google/url`, `POST /oauth/google/callback`, `GET /oauth/microsoft/url`, `POST /oauth/microsoft/callback`, `GET/PATCH/DELETE /:id`, `POST /:id/test`, `POST /:id/send` |
+| **Campaigns (Sequences)** | `/api/v1/sequences` | `GET/POST /`, `GET /send-jobs`, `GET /send-jobs/stats`, `POST /send-jobs/:id/retry`, `GET /email-events`, `POST /process-now`, `GET/PUT/DELETE /:id`, `PATCH /:id/status`, `PUT /:id/steps`, `POST /:id/enroll`, `GET /:id/enrollments`, `PATCH /:id/enrollments/:enrollmentId` |
+| **Inbound Inbox** | `/api/v1/inbound` | Public: `POST /webhook`, `POST /webhook/:mailboxId`; Protected: `GET /`, `GET /stats`, `POST /simulate`, `POST /sync`, `POST /sync/:mailboxId`, `GET /:id`, `PATCH /:id/read`, `POST /:id/classify` |
+| **Notifications** | `/api/v1/notifications` | `GET /`, `GET /unread-count`, `PATCH /read-all`, `PATCH /:id/read`, `DELETE /:id` |
+| **Payments** | `/api/v1/payment` | `POST /webhook` (raw body signature verification), `GET /plans`, `POST /create-order`, `POST /verify-payment`, `GET /history`, `POST /failure` |
+| **Community** | `/api/v1/community` | `GET /templates` |
+| **Contact** | `/api/v1/contact` | `POST /new-contact` |
 
 ---
 
 ## Plans & Usage Limits
 
-Defined in `backend/src/config/paymentPlans.js`; usage is calculated per calendar month in `backend/src/utils/planLimits.js`.
+Plan configurations live in [`backend/src/config/paymentPlans.ts`](backend/src/config/paymentPlans.ts) and are enforced server-side via [`backend/src/utils/planLimits.ts`](backend/src/utils/planLimits.ts):
 
-| Plan | ID | Price | Monthly emails | Regenerations / email |
-| --- | --- | --- | --- | --- |
-| Starter (Free) | `GETSTARTED` | ₹0 (forever) | 50 | 3 |
-| Professional | `STARTFREETRIAL` | ₹9 / month | 500 | Unlimited |
-
----
-
-## AI Generation & Model Fallback
-
-Configured in `backend/src/config/gemini.js` and orchestrated in `backend/src/services/ai.service.js`:
-
-- Generation uses a `SYSTEM_PROMPT` (`backend/src/constants/email.prompts.js`) with `temperature: 0.3` and up to `8192` output tokens.
-- Multiple Gemini models are tried in order; if one fails (rate limit, quota, transient error) the service automatically falls back to the next model.
-- AI errors are sanitized into user-friendly messages before being returned to the client.
+| Plan ID | Name | Pricing / Duration | Monthly Email Generations | Revisions per Email | Max Batch Size |
+| :--- | :--- | :--- | :---: | :---: | :---: |
+| `GETSTARTED` | **Starter Plan** | Free (`forever`) | 10 | 1 | 10 |
+| `STARTFREETRIAL` | **Professional Plan** | $15.00 USD / 30 days | 100 | 3 | 50 |
+| `ENTERPRISE` | **Enterprise Plan** | Custom | Unlimited | Unlimited | Unlimited |
+| `TESTING` | **Developer Testing Plan** *(hidden)* | Internal (`TEST_ACCOUNT_EMAIL` / `DEVELOPER_EMAIL`) | Unlimited | Unlimited | Unlimited |
 
 ---
 
-## Project Structure
+## AI Generation Pipeline
 
-```
-ColdMailer-React/
-├── Frontend/                        # React + Vite SPA
-│   ├── src/
-│   │   ├── App.jsx                  # Route definitions (React Router)
-│   │   ├── main.jsx                 # Providers: Redux, Google OAuth, Sidebar, Tooltip
-│   │   ├── Landing/                 # Marketing sections (hero, pricing, faq, contact)
-│   │   ├── page/                    # Routed pages (generate, history, output, auth)
-│   │   ├── components/              # Reusable UI (+ ui/ primitives, payment/ flow)
-│   │   ├── context/                 # Redux store & slices, sidebar context
-│   │   ├── hooks/                   # usePayment, use-toast, use-mobile, useErrorToast
-│   │   ├── utils/                   # api client, storage, clipboard, helpers
-│   │   ├── lib/                     # email extraction & post-processing
-│   │   ├── data/                    # Static content (pricing, faq, testimonials)
-│   │   └── loader/                  # Loading skeletons/spinners
-│   ├── vite.config.js              # Vite config + "@" → src alias
-│   └── vercel.json                 # SPA rewrite rules
-│
-├── backend/                         # Express REST API
-│   ├── src/
-│   │   ├── index.js                # Entry: load env, connect DB, start server
-│   │   ├── app.js                  # Express app: middleware, security, routes
-│   │   ├── config/                 # gemini, paymentPlans, razorpay-client
-│   │   ├── constants/              # AI system prompt
-│   │   ├── controller/             # user, google.auth, email, payment, contact
-│   │   ├── databse/                # MongoDB connection (db.js)
-│   │   ├── middleware/             # auth, payment, Webhook, errorHandler
-│   │   ├── model/                  # Mongoose schemas (User, Email, Contact)
-│   │   ├── routes/                 # Express routers
-│   │   ├── services/               # ai.service (fallback), email.service
-│   │   ├── validators/             # Zod-based request validation
-│   │   └── utils/                  # ApiError/Response, tokens, cookies, planLimits
-│   └── vercel.json                 # Serverless deployment config
-│
-└── README.md                        # You are here
-```
+Email generation and contextual drafting use `@google/generative-ai` (`backend/src/config/gemini.ts`, `maxOutputTokens: 2048`, `temperature: 0.3`, `timeout: 20000` ms) with automatic model fallback in order:
+
+1. `gemini-2.5-flash` *(thinking disabled via `thinkingBudget: 0` for fast generation)*
+2. `gemini-2.5-flash-lite`
+3. `gemini-3.1-flash-lite-preview`
+
+Errors (rate limits, auth errors, model deprecation) are sanitized before reaching the client.
 
 ---
 
-## Security
+## Security & Reliability
 
-- **Helmet** with a custom Content-Security-Policy (allows Razorpay checkout & Google Fonts).
-- **CORS** restricted to `CLIENT_URL` plus localhost dev origins, with credentials enabled.
-- **Rate limiting** — 100 requests per 10 minutes per IP.
-- **Request size limits** — JSON/urlencoded bodies capped at 20kb.
-- **Passwords** hashed with bcrypt; JWTs signed with rotating access/refresh secrets.
-- **Webhooks** verify Razorpay signatures against `RAZORPAY_WEBHOOK_SECRET`.
-- On the client, a `401` on a protected route clears the stored token and redirects to sign-in.
+- **Authentication**: JWT access & refresh tokens with HTTP-only cookie support, `bcryptjs` password hashing, and Google ID token verification.
+- **Credential Encryption**: Mailbox OAuth tokens and SMTP/IMAP credentials are encrypted at rest with **AES-256-GCM** (`iv`, `authTag`, `encryptedData`) and CSRF-protected OAuth state JWTs.
+- **HTTP Hardening**: `helmet` CSP headers, strict CORS allowlist (`CLIENT_URL` and local dev ports), `express-rate-limit` on global traffic (`500 req / 10 min`), authentication routes (`20 req / 15 min`), and inbound webhooks (`60 req / 1 min`), plus SSRF validation for external URLs (`ssrfValidator.ts`).
+- **Idempotency & Request Tracing**: `requestIdMiddleware` + colorized/JSON request logging and `idempotencyMiddleware` on workspace mutations.
 
 ---
 
 ## Deployment
 
-Both apps are configured for **Vercel** via their respective `vercel.json` files:
-
-- **Frontend** — SPA rewrite rules route all client-side paths to `index.html`. Set `VITE_BASE_URL` and `VITE_GOOGLE_CLIENT_ID` in the project's environment variables.
-- **Backend** — builds `src/index.js` with `@vercel/node` and routes all traffic to it. Configure every backend environment variable listed above.
-
-Deploy the two folders as separate Vercel projects, then point the frontend's `VITE_BASE_URL` at the deployed backend URL and set the backend's `CLIENT_URL` to the deployed frontend URL.
+Both `Frontend/` and `backend/` include `vercel.json` configurations for deployment on Vercel:
+- **Frontend (`Frontend/vercel.json`)**: SPA fallback routing (`/(sign-in|sign-up|generate-email)?` and `/.*` -> `/`). Set `VITE_BASE_URL` and `VITE_GOOGLE_CLIENT_ID` in Vercel Project Settings.
+- **Backend (`backend/vercel.json`)**: Routes all traffic to `src/index.ts` via `@vercel/node`.
+  - *Note on background jobs:* In serverless deployments where background `setInterval` loops do not stay alive between requests, run `npm run worker` on a persistent Node host (e.g., Render, Railway, or a VM) connected to the same `MONGODB_URI`, or trigger queue execution via `POST /api/v1/sequences/process-now`.
