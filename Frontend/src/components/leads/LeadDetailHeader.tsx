@@ -48,7 +48,7 @@ export default function LeadDetailHeader({
           className="inline-flex items-center gap-2 text-sm text-gray-400 transition hover:text-white"
         >
           <ArrowLeft className="h-4 w-4" />
-          Back to leads
+          Back to contacts
         </Link>
       </div>
 
@@ -100,7 +100,7 @@ export default function LeadDetailHeader({
                 className="bg-brand text-white hover:bg-brand-400 text-xs sm:text-[12.5px] px-3 h-8 rounded-md font-semibold shadow-none flex items-center"
               >
                 <Sparkles className="h-3.5 w-3.5" />
-                AI Intelligence
+                AI Email Writer
               </Button>
             )}
             <Button

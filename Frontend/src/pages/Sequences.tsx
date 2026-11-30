@@ -234,18 +234,18 @@ export default function Sequences() {
   return (
     <div className="space-y-5 text-white">
       <Seo
-        title="Sales Sequences & Workflow Cadences | ColdMailerAI"
-        description="Multi-step sales sequences, condition branching, and sales engagement workflows that automatically stop on reply."
+        title="Campaigns | ColdMailerAI"
+        description="Multi-step automated email campaigns with follow-up scheduling and auto-stop on reply."
       />
 
       {/* Header */}
       <section className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-white/10 pb-2">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-white sm:text-[23px]">
-            Sales Sequences & Cadences
+            Campaigns
           </h1>
           <p className="mt-1 max-w-xl text-[13px] text-gray-400">
-            Design multi-step email pipelines & AI workflows that automatically stop on reply.
+            Build multi-step email campaigns that automatically pause when someone replies.
           </p>
         </div>
 
@@ -260,7 +260,7 @@ export default function Sequences() {
             <RefreshCw
               className={`h-3 w-3 ${triggerRunMutation.isPending ? "animate-spin" : ""}`}
             />
-            Run Engine
+            Send Due Emails
           </Button>
 
           <Button
@@ -269,7 +269,7 @@ export default function Sequences() {
             className="h-8 px-3 text-xs sm:text-[13px] rounded-md bg-brand text-white hover:bg-brand-400 font-medium shadow-none transition-colors flex items-center gap-1.5 hover:text-white"
           >
             <Plus className="h-3.5 w-3.5" />
-            New Sequence
+            New Campaign
           </Button>
         </div>
       </section>
@@ -397,7 +397,7 @@ export default function Sequences() {
               <Input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search sequences..."
+                placeholder="Search campaigns..."
                 className="pl-9 h-8 text-xs bg-surface-900 border-white/15 text-white rounded-md placeholder:text-gray-500"
               />
             </div>
@@ -438,7 +438,7 @@ export default function Sequences() {
         {isLoading ? (
           <div className="flex items-center justify-center py-20 text-gray-400 text-sm">
             <Loader2 className="h-5 w-5 animate-spin mr-2 text-brand-300" />
-            Loading sequences...
+            Loading campaigns...
           </div>
         ) : sequences.length === 0 ? (
           <div className="rounded-lg border border-dashed border-white/15 bg-surface-900 p-8 sm:p-9 text-center">
@@ -447,10 +447,10 @@ export default function Sequences() {
             </div>
 
             <h3 className="mt-3 text-base sm:text-lg font-semibold text-white tracking-tight">
-              No Sequences Found
+              No Campaigns Found
             </h3>
             <p className="mx-auto mt-1 max-w-md text-xs sm:text-sm text-gray-400">
-              Create multi-step sales cadences with automated follow-ups and reply-stopping rules.
+              Create multi-step email campaigns with automated follow-ups that stop when someone replies.
             </p>
             <Button
               type="button"
@@ -458,7 +458,7 @@ export default function Sequences() {
               className="mt-4 h-9 px-3.5 text-xs sm:text-[13px] rounded-md bg-brand text-white hover:bg-brand-400 font-medium shadow-none transition-colors inline-flex items-center gap-1.5"
             >
               <Plus className="h-3.5 w-3.5" />
-              Create Sequence
+              Create Campaign
             </Button>
           </div>
         ) : viewMode === "table" ? (
@@ -467,10 +467,10 @@ export default function Sequences() {
             <Table className="min-w-full table-fixed text-left text-xs sm:text-sm text-gray-200">
               <TableHeader className="border-b border-white/10 bg-surface-950 text-[11px] font-semibold tracking-wider text-gray-400 uppercase">
                 <TableRow className="border-white/10 hover:bg-transparent">
-                  <TableHead className="h-9 px-3.5 py-2 font-medium w-[32%]">Sequence</TableHead>
+                  <TableHead className="h-9 px-3.5 py-2 font-medium w-[32%]">Campaign</TableHead>
                   <TableHead className="h-9 px-3.5 py-2 font-medium w-[11%]">Status</TableHead>
-                  <TableHead className="h-9 px-3.5 py-2 font-medium w-[11%]">Cadence</TableHead>
-                  <TableHead className="h-9 px-3.5 py-2 font-medium w-[11%]">Mailbox</TableHead>
+                  <TableHead className="h-9 px-3.5 py-2 font-medium w-[11%]">Steps</TableHead>
+                  <TableHead className="h-9 px-3.5 py-2 font-medium w-[11%]">Email Account</TableHead>
                   <TableHead className="h-9 px-3.5 py-2 font-medium text-center w-[9%]">Enrolled</TableHead>
                   <TableHead className="h-9 px-3.5 py-2 font-medium text-center w-[9%]">Active</TableHead>
                   <TableHead className="h-9 px-3.5 py-2 font-medium text-center w-[9%]">Replies</TableHead>
@@ -509,7 +509,7 @@ export default function Sequences() {
                         </span>
                         <div className="flex items-center gap-2 mt-0.5 min-w-0">
                           <span className="text-[11px] text-gray-400 font-normal truncate max-w-[200px] sm:max-w-[260px]">
-                            {seq.description || "Automated outreach cadence"}
+                            {seq.description || "Automated email campaign"}
                           </span>
                           {seq.settings?.stopOnReply && (
                             <span className="inline-flex items-center gap-0.5 text-[10px] font-medium text-purple-300 bg-purple-500/10 px-1.5 py-0.2 rounded border border-purple-500/20 shrink-0">
@@ -559,7 +559,7 @@ export default function Sequences() {
                             <span className="truncate">{mailboxEmail}</span>
                           </span>
                         ) : (
-                          <span className="text-[11px] text-gray-500 italic">No mailbox linked</span>
+                          <span className="text-[11px] text-gray-500 italic">No account linked</span>
                         )}
                       </TableCell>
 
@@ -591,7 +591,7 @@ export default function Sequences() {
                           <button
                             type="button"
                             onClick={() => handleToggleStatus(seq)}
-                            title={isActive ? "Pause Sequence" : "Activate Sequence"}
+                            title={isActive ? "Pause Campaign" : "Activate Campaign"}
                             className="p-1.5 rounded-md text-gray-400 hover:text-white hover:bg-white/5 transition-colors border border-transparent hover:border-white/10"
                           >
                             {isActive ? (
@@ -607,7 +607,7 @@ export default function Sequences() {
                               setSequenceToDelete(seq);
                               setDeleteModalOpen(true);
                             }}
-                            title="Delete Sequence"
+                            title="Delete Campaign"
                             className="p-1.5 rounded-md text-gray-400 hover:text-red-400 hover:bg-red-500/10 transition-colors border border-transparent hover:border-red-500/20"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -666,7 +666,7 @@ export default function Sequences() {
                         <button
                           type="button"
                           onClick={() => handleToggleStatus(seq)}
-                          title={isActive ? "Pause Sequence" : "Activate Sequence"}
+                          title={isActive ? "Pause Campaign" : "Activate Campaign"}
                           className="p-1.5 rounded-md text-gray-400 hover:text-white hover:bg-white/5 transition-colors border border-transparent hover:border-white/5"
                         >
                           {isActive ? (
@@ -699,7 +699,7 @@ export default function Sequences() {
                       </h3>
                     </Link>
                     <p className="mt-1 text-xs text-gray-400 line-clamp-2 leading-relaxed">
-                      {seq.description || "Automated multi-step outreach sequence."}
+                      {seq.description || "Automated multi-step email campaign."}
                     </p>
 
                     {/* Metadata Chips */}
@@ -763,10 +763,10 @@ export default function Sequences() {
         <DialogContent className="max-w-2xl bg-surface-950 border border-white/10 text-white rounded-lg">
           <DialogHeader>
             <DialogTitle className="text-lg font-semibold text-white">
-              Create New Sequence
+              Create New Campaign
             </DialogTitle>
             <DialogDescription className="text-gray-400 text-xs">
-              Configure a structured cadence workflow with dynamic steps, delays, and stop conditions.
+              Set up a multi-step email campaign with delays, conditions, and automatic stop rules.
             </DialogDescription>
           </DialogHeader>
 
@@ -785,13 +785,13 @@ export default function Sequences() {
 
             <div>
               <label className="text-xs font-medium text-gray-300 block mb-1.5">
-                Sequence Name *
+                Campaign Name *
               </label>
               <Input
                 value={name}
                 maxLength={100}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. SaaS Founder Outreach Cadence"
+                placeholder="e.g. SaaS Founder Outreach Campaign"
                 className="bg-surface-900 border-white/15 text-white rounded-md placeholder:text-gray-500 md:text-sm h-9"
               />
             </div>
@@ -818,14 +818,14 @@ export default function Sequences() {
             {/* Template Presets */}
             <div>
               <label className="text-xs font-medium text-gray-300 block mb-1.5">
-                Starting Pipeline Preset
+                Starting Template
               </label>
               <div className="grid grid-cols-3 gap-2">
                 {[
                   {
                     id: "saas",
                     title: "SaaS Outreach",
-                    desc: "6 steps (Day 0 Email -> Wait 3d -> Condition -> Email #2 -> Breakup)",
+                    desc: "6 steps (Intro Email -> Wait 3d -> Check Reply -> Follow-up -> Final Email)",
                   },
                   {
                     id: "investor",
@@ -835,7 +835,7 @@ export default function Sequences() {
                   {
                     id: "blank",
                     title: "Blank Canvas",
-                    desc: "Start with an empty workflow",
+                    desc: "Start with an empty campaign",
                   },
                 ].map((item) => (
                   <button
@@ -858,18 +858,18 @@ export default function Sequences() {
             {/* Sender Mailbox */}
             <div>
               <label className="text-xs font-medium text-gray-300 block mb-1.5">
-                Default Sender Mailbox
+                Default Sending Account
               </label>
               <Select
                 value={selectedMailboxId || "auto"}
                 onValueChange={(val) => setSelectedMailboxId(val === "auto" ? "" : val)}
               >
                 <SelectTrigger className="w-full bg-surface-900 border-white/15 rounded-md text-xs text-white h-9 focus:ring-brand">
-                  <SelectValue placeholder="Auto-Assign / Default Mailbox" />
+                  <SelectValue placeholder="Auto-select / Default Account" />
                 </SelectTrigger>
                 <SelectContent className="bg-surface-900 border-white/15 text-white">
                   <SelectItem value="auto" className="text-xs">
-                    Auto-Assign / Default Mailbox
+                    Auto-select / Default Account
                   </SelectItem>
                   {mailboxes.map((mb) => (
                     <SelectItem key={mb._id} value={mb._id} className="text-xs">
@@ -893,10 +893,10 @@ export default function Sequences() {
               />
               <div className="text-xs select-none">
                 <span className="font-medium text-white block">
-                  Automatically Stop on Reply (Recommended)
+                  Automatically Pause on Reply (Recommended)
                 </span>
                 <span className="text-gray-400 text-[11px] leading-relaxed block mt-0.5">
-                  When an enrolled lead replies, automatically halt further scheduled emails in this sequence.
+                  When a contact replies, automatically stop remaining scheduled emails in this campaign.
                 </span>
               </div>
             </div>
@@ -932,8 +932,8 @@ export default function Sequences() {
             setSequenceToDelete(null);
           }
         }}
-        title="Delete Sequence"
-        description={`Are you sure you want to delete "${sequenceToDelete?.name || "this sequence"}"? All workflow steps and active lead enrollments will be permanently removed.`}
+        title="Delete Campaign"
+        description={`Are you sure you want to delete "${sequenceToDelete?.name || "this campaign"}"? All steps and active contacts in this campaign will be permanently removed.`}
         isDeleting={deleteMutation.isPending}
         onConfirm={handleDeleteConfirm}
       />

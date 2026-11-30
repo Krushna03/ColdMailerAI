@@ -124,19 +124,53 @@ export default function Mailboxes() {
 
   // Handle OAuth callback on mount
   useEffect(() => {
+    const oauthError = searchParams.get("error");
+    const errorDesc = searchParams.get("error_description");
+    if (oauthError) {
+      toast({
+        title: "OAuth Authorization Cancelled or Failed",
+        description: errorDesc || oauthError,
+        variant: "destructive",
+      });
+      searchParams.delete("error");
+      searchParams.delete("error_description");
+      searchParams.delete("state");
+      searchParams.delete("session_state");
+      setSearchParams(searchParams, { replace: true });
+      return;
+    }
+
     const callbackType = searchParams.get("callback");
     const code = searchParams.get("code");
     const state = searchParams.get("state");
 
     let provider = callbackType;
-    if (!provider && code && state) {
-      try {
-        const decoded = JSON.parse(atob(state.replace(/-/g, "+").replace(/_/g, "/")));
-        const payload = JSON.parse(decoded.payload);
-        if (payload.provider === "gmail") provider = "google";
-        if (payload.provider === "outlook") provider = "outlook";
-      } catch {
-        provider = "google";
+    if (!provider && code) {
+      if (state) {
+        try {
+          // state is a signed JWT (header.payload.signature)
+          const parts = state.split(".");
+          if (parts.length >= 2) {
+            const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+            const payload = JSON.parse(atob(base64));
+            if (payload.provider === "gmail" || payload.provider === "google") {
+              provider = "google";
+            } else if (payload.provider === "outlook" || payload.provider === "microsoft") {
+              provider = "outlook";
+            }
+          }
+        } catch (e) {
+          console.error("Failed to parse OAuth state:", e);
+        }
+      }
+
+      // Fallback heuristics if state payload could not be extracted
+      if (!provider) {
+        if (searchParams.has("session_state")) {
+          provider = "outlook";
+        } else if (searchParams.has("authuser") || searchParams.has("prompt")) {
+          provider = "google";
+        }
       }
     }
 
@@ -171,6 +205,11 @@ export default function Mailboxes() {
           }
         );
       }
+    } else if (code && !provider) {
+      // Clear unrecognized code to prevent stale repeated attempts
+      searchParams.delete("code");
+      searchParams.delete("state");
+      setSearchParams(searchParams, { replace: true });
     }
   }, [searchParams]);
 
@@ -363,16 +402,16 @@ export default function Mailboxes() {
 
   return (
     <div className="min-w-0 max-w-full space-y-4 font-sans">
-      <Seo title="Mailboxes" path="/dashboard/mailboxes" noIndex />
+      <Seo title="Email Accounts" path="/dashboard/mailboxes" noIndex />
 
       {/* Standard Header Section matching Leads and Dashboard */}
       <section className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-white/10 pb-2">
         <div>
           <h1 className="text-xl font-semibold text-white tracking-tight sm:text-2xl">
-            Mailbox
+            Email Accounts
           </h1>
           <p className="mt-1 max-w-xl text-sm text-gray-400">
-            Connect accounts, distribute daily quotas, and monitor reputation.
+            Connect your email accounts and manage daily sending limits.
           </p>
         </div>
 
@@ -416,7 +455,7 @@ export default function Mailboxes() {
         <article className="rounded-lg border border-white/10 bg-surface-900 p-4 py-2 mb-1">
           <div className="flex items-center justify-between">
             <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">
-              Connected mailboxes
+              Connected accounts
             </p>
             <span className="rounded-md bg-white/5 p-1.5 text-gray-300 border border-white/5">
               <Mail className="h-3.5 w-3.5" />
@@ -433,7 +472,7 @@ export default function Mailboxes() {
             )}
           </div>
           <p className="mt-1 text-xs text-gray-400">
-            Automated round-robin sending pool
+            Emails sent automatically in rotation
           </p>
         </article>
 
@@ -441,7 +480,7 @@ export default function Mailboxes() {
         <article className="rounded-lg border border-white/10 bg-surface-900 p-4 py-2 mb-1">
           <div className="flex items-center justify-between">
             <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">
-              Daily send capacity
+              Daily send limit
             </p>
             <span className="rounded-md bg-white/5 p-1.5 text-gray-300 border border-white/5">
               <Send className="h-3.5 w-3.5" />
@@ -473,7 +512,7 @@ export default function Mailboxes() {
         <article className="rounded-lg border border-white/10 bg-surface-900 p-4 py-2 mb-1">
           <div className="flex items-center justify-between">
             <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">
-              Deliverability health
+              Sender health
             </p>
             <span className="rounded-md bg-white/5 p-1.5 text-gray-300 border border-white/5">
               <Activity className="h-3.5 w-3.5" />
@@ -488,7 +527,7 @@ export default function Mailboxes() {
             </span>
           </div>
           <p className="mt-1 text-xs text-gray-400">
-            Continuous inbox reputation monitor
+            Tracks inbox reputation continuously
           </p>
         </article>
 
@@ -496,7 +535,7 @@ export default function Mailboxes() {
         <article className="rounded-lg border border-white/10 bg-surface-900 p-4 py-2 mb-1">
           <div className="flex items-center justify-between">
             <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">
-              Credential security
+              Account security
             </p>
             <span className="rounded-md bg-white/5 p-1.5 text-gray-300 border border-white/5">
               <ShieldCheck className="h-3.5 w-3.5" />
@@ -504,14 +543,14 @@ export default function Mailboxes() {
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <p className="text-sm sm:text-base font-semibold text-white tracking-tight font-mono">
-              AES-256-GCM
+              AES-256
             </p>
             <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium bg-white/10 text-white ring-1 ring-inset ring-white/20 font-sans">
               Encrypted
             </span>
           </div>
           <p className="mt-1 text-xs text-gray-400">
-            Isolated credentials with AEAD encryption
+            Credentials stored with encryption
           </p>
         </article>
       </section>
@@ -520,13 +559,13 @@ export default function Mailboxes() {
       <section className="space-y-4">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-sm sm:text-base font-semibold text-white">Configured Mailboxes</h2>
+            <h2 className="text-sm sm:text-base font-semibold text-white">Connected Accounts</h2>
             <p className="text-xs text-gray-400 mt-0.5">
-              Inboxes in active rotation for automated outreach campaigns
+              Accounts actively used to send your outreach emails
             </p>
           </div>
           <span className="text-xs text-gray-400 font-mono bg-surface-900 border border-white/10 px-2.5 py-1 rounded-md">
-            {mailboxes.length} {mailboxes.length === 1 ? "mailbox" : "mailboxes"} available
+            {mailboxes.length} {mailboxes.length === 1 ? "account" : "accounts"} connected
           </span>
         </div>
 
@@ -538,10 +577,10 @@ export default function Mailboxes() {
             </div>
 
             <h3 className="mt-3 text-base sm:text-lg font-semibold text-white tracking-tight">
-              No Mailboxes Connected
+              No Email Accounts Connected
             </h3>
             <p className="mx-auto mt-1 max-w-lg text-xs sm:text-sm text-gray-400">
-              Connect your Google Workspace, Microsoft 365, or custom domain SMTP account to start sending automated cold emails.
+              Connect your Gmail, Outlook, or custom email account to start sending automated outreach emails.
             </p>
 
             {/* Provider Connection Cards */}
@@ -562,7 +601,7 @@ export default function Mailboxes() {
                     Google Workspace
                   </h4>
                   <p className="mt-1 text-xs sm:text-sm leading-relaxed text-gray-400">
-                    1-Click OAuth 2.0 connection with Gmail API sending and rate limits.
+                    Sign in with Google to connect your Gmail account quickly and securely.
                   </p>
                 </div>
                 <div className="mt-4 flex items-center gap-1.5 text-xs sm:text-sm font-medium text-brand-300 group-hover:text-white transition-colors">
@@ -587,7 +626,7 @@ export default function Mailboxes() {
                     Microsoft 365
                   </h4>
                   <p className="mt-1 text-xs sm:text-sm leading-relaxed text-gray-400">
-                    Azure OAuth 2.0 authorization for Office 365 and Outlook enterprise mail.
+                    Sign in with Microsoft to connect your Outlook or Office 365 account.
                   </p>
                 </div>
                 <div className="mt-4 flex items-center gap-1.5 text-xs sm:text-sm font-medium text-brand-300 group-hover:text-white transition-colors">
@@ -612,7 +651,7 @@ export default function Mailboxes() {
                     Custom SMTP
                   </h4>
                   <p className="mt-1 text-xs sm:text-sm leading-relaxed text-gray-400">
-                    Custom domain SMTP, SendGrid, Amazon SES, or private mail servers.
+                    Use your own mail server, SendGrid, Amazon SES, or any SMTP provider.
                   </p>
                 </div>
                 <div className="mt-4 flex items-center gap-1.5 text-xs sm:text-sm font-medium text-brand-300 group-hover:text-white transition-colors">
@@ -806,7 +845,7 @@ export default function Mailboxes() {
                         variant="outline"
                         onClick={() => promptDelete(mailbox)}
                         className="h-7 w-7 p-0 rounded-md border border-red-500/30 bg-red-500/10 text-red-400 hover:bg-red-500/20 hover:text-red-300 transition-colors"
-                        title="Disconnect Mailbox"
+                        title="Disconnect Account"
                       >
                         <Trash2 className="h-3 w-3" />
                       </Button>
@@ -824,10 +863,10 @@ export default function Mailboxes() {
         <DialogContent className="max-w-2xl max-h-[90vh] border border-white/10 bg-surface-900 p-0 text-white sm:rounded-xl overflow-y-auto [&>button]:text-slate-400 [&>button]:hover:text-white">
           <DialogHeader className="space-y-1 border-b border-white/10 px-6 pb-4 pt-5 text-left">
             <DialogTitle className="flex items-center gap-2 text-base sm:text-lg font-semibold text-white">
-              Connect Custom SMTP Mailbox
+              Connect Custom Email (SMTP)
             </DialogTitle>
             <DialogDescription className="text-xs text-gray-400">
-              Provide your SMTP host and authentication credentials. We&apos;ll verify the connection before encrypting.
+              Enter your email server details below. We&apos;ll test the connection before saving it securely.
             </DialogDescription>
           </DialogHeader>
 
@@ -1179,10 +1218,10 @@ export default function Mailboxes() {
         <DialogContent className="max-w-md border border-white/10 bg-surface-900 p-0 text-white sm:rounded-xl overflow-hidden [&>button]:text-slate-400 [&>button]:hover:text-white">
           <DialogHeader className="space-y-1 border-b border-white/10 px-6 pb-4 pt-5 text-left">
             <DialogTitle className="flex items-center gap-2 text-base sm:text-lg font-semibold text-white">
-              Mailbox Settings
+              Account Settings
             </DialogTitle>
             <DialogDescription className="text-xs text-gray-400">
-              Configure sender name, daily quotas, and default routing for {activeMailbox?.email}.
+              Update the sender name, daily send limit, and default account for {activeMailbox?.email}.
             </DialogDescription>
           </DialogHeader>
 
@@ -1269,8 +1308,8 @@ export default function Mailboxes() {
       <ConfirmDeleteDialog
         open={deleteConfirmOpen}
         onOpenChange={setDeleteConfirmOpen}
-        title="Disconnect Mailbox"
-        description={`Are you sure you want to disconnect ${mailboxToDelete?.email}? This will immediately revoke sending capabilities and securely wipe its encrypted credentials from the database.`}
+        title="Disconnect Email Account"
+        description={`Are you sure you want to disconnect ${mailboxToDelete?.email}? You won't be able to send emails from this account unless you connect it again.`}
         confirmText="Disconnect"
         isDeleting={deleteMailboxMutation.isPending}
         onConfirm={handleDeleteConfirm}

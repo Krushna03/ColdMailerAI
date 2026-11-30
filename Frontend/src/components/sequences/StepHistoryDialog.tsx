@@ -30,7 +30,7 @@ export default function StepHistoryDialog({
         <DialogHeader>
           <DialogTitle className="text-lg font-bold flex items-center gap-2">
             <Mail className="h-5 w-5 text-brand" />
-            <span>Cadence Timeline: {enrollment.leadSnapshot?.name || "Lead"}</span>
+            <span>Campaign Activity: {enrollment.leadSnapshot?.name || "Contact"}</span>
           </DialogTitle>
           <DialogDescription className="text-xs text-gray-400">
             {enrollment.leadSnapshot?.email} • {enrollment.leadSnapshot?.company} • Status:{" "}

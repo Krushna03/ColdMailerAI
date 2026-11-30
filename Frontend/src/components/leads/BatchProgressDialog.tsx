@@ -46,10 +46,10 @@ export default function BatchProgressDialog({
       : "Generation Complete";
 
   const descText = !isFinished
-    ? "Gemini is crafting tailored messages for your selected leads."
+    ? "AI is writing tailored emails for your selected contacts."
     : hasErrors
-      ? `${successCount} succeeded, ${failureCount} failed. You can view the successful drafts now.`
-      : "You can now view the results and manage the drafted emails.";
+      ? `${successCount} succeeded, ${failureCount} failed. You can view the completed drafts now.`
+      : "Your email drafts are ready to review.";
 
   return (
     <Dialog
@@ -108,7 +108,7 @@ export default function BatchProgressDialog({
             <h4 className="text-xs font-semibold text-gray-400 uppercase tracking-wider">Generation Log</h4>
             <div className="max-h-[220px] min-h-[120px] overflow-y-auto rounded-xl border border-white/5 bg-surface-950 p-4 space-y-2 text-xs font-mono scrollbar-thin">
               {job?.results?.length === 0 && (
-                <div className="text-gray-500 animate-pulse">Initializing batch generation job...</div>
+                <div className="text-gray-500 animate-pulse">Starting bulk email generation...</div>
               )}
               {job?.results?.map((res: any, idx: number) => (
                 <div key={res._id || idx} className="flex items-start gap-2 text-gray-300">
@@ -118,7 +118,7 @@ export default function BatchProgressDialog({
                     <span className="text-red-400 font-bold">✕</span>
                   )}
                   <div className="flex-1 min-w-0">
-                    <span className="font-semibold text-white">{res.leadName || "Lead"}</span>
+                    <span className="font-semibold text-white">{res.leadName || "Contact"}</span>
                     {res.leadCompany && <span className="text-gray-500"> ({res.leadCompany})</span>}
                     {res.success ? (
                       <span className="text-emerald-400/95 ml-1.5">- Email generated</span>

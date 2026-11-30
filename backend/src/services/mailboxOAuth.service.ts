@@ -179,11 +179,14 @@ export async function refreshGoogleTokens({
 function getMicrosoftConfig(customRedirectUri?: string) {
   const clientId = process.env.MICROSOFT_CLIENT_ID || process.env.AZURE_CLIENT_ID;
   const clientSecret =
-    process.env.MICROSOFT_CLIENT_SECRET || process.env.AZURE_CLIENT_SECRET;
+    process.env.MICROSOFT_CLIENT_SECRET ||
+    process.env.AZURE_CLIENT_SECRET ||
+    process.env.MICROSOFT_SECRET ||
+    process.env.AZURE_SECRET;
   const redirectUri =
     customRedirectUri ||
     process.env.MICROSOFT_REDIRECT_URI ||
-    `${process.env.CLIENT_URL || "http://localhost:5173"}/dashboard/mailboxes?callback=outlook`;
+    `${process.env.CLIENT_URL || "http://localhost:5173"}/dashboard/mailboxes`;
 
   return { clientId, clientSecret, redirectUri };
 }

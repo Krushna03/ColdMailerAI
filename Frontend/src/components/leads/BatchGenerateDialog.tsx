@@ -127,8 +127,8 @@ export default function BatchGenerateDialog({
           </DialogTitle>
           <DialogDescription className="text-sm text-gray-400">
             {categoryHint
-              ? `Category: ${categoryHint}. Set one purpose for this whole batch, pick a tone, then generate.`
-              : "Preview selected leads, set one purpose and tone for the batch, then generate."}
+              ? `Category: ${categoryHint}. Set one goal for all selected contacts, pick a tone, then generate.`
+              : "Review selected contacts, set one goal and tone for all emails, then generate."}
           </DialogDescription>
         </DialogHeader>
 
@@ -154,7 +154,7 @@ export default function BatchGenerateDialog({
             </div>
             <div>
               <label htmlFor="batch-purpose" className="mb-1.5 block text-sm text-gray-300">
-                Purpose to contact
+                Email Goal
               </label>
               <Textarea
                 id="batch-purpose"
@@ -169,16 +169,16 @@ export default function BatchGenerateDialog({
           <div>
             <div className="mb-2 flex items-center justify-between gap-2">
               <h3 className="text-sm font-medium text-white">
-                Selected leads ({draftLeads.length})
+                Selected contacts ({draftLeads.length})
               </h3>
               <p className="text-xs text-gray-400">
-                Edits here update the lead before generation
+                Changes here also update the contact before generating
               </p>
             </div>
 
             {draftLeads.length === 0 ? (
               <div className="rounded-xl border border-dashed border-white/15 px-4 py-10 text-center text-sm text-gray-400">
-                No leads selected. Close this dialog and select leads from the table.
+                No contacts selected. Close this dialog and select contacts from the table.
               </div>
             ) : (
               <div className="overflow-auto rounded-xl border border-white/10">

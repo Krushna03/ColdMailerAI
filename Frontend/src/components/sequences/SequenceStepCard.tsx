@@ -29,42 +29,42 @@ const STEP_TYPE_CONFIG: Record<
   { label: string; icon: React.ElementType; color: string; badgeBg: string; badgeBorder: string }
 > = {
   email: {
-    label: "EMAIL DISPATCH",
+    label: "SEND EMAIL",
     icon: Mail,
     color: "text-blue-400",
     badgeBg: "bg-blue-500/10",
     badgeBorder: "border-blue-500/20",
   },
   wait: {
-    label: "TIME DELAY",
+    label: "WAIT DELAY",
     icon: Clock,
     color: "text-amber-400",
     badgeBg: "bg-amber-500/10",
     badgeBorder: "border-amber-500/20",
   },
   condition: {
-    label: "LOGIC CONDITION",
+    label: "CONDITION CHECK",
     icon: GitBranch,
     color: "text-purple-400",
     badgeBg: "bg-purple-500/10",
     badgeBorder: "border-purple-500/20",
   },
   task: {
-    label: "SALES TASK",
+    label: "MANUAL TASK",
     icon: CheckSquare,
     color: "text-emerald-400",
     badgeBg: "bg-emerald-500/10",
     badgeBorder: "border-emerald-500/20",
   },
   webhook: {
-    label: "EXTERNAL WEBHOOK",
+    label: "WEBHOOK CALL",
     icon: Globe,
     color: "text-cyan-400",
     badgeBg: "bg-cyan-500/10",
     badgeBorder: "border-cyan-500/20",
   },
   ai_action: {
-    label: "AI PERSONALIZATION",
+    label: "AI STEP",
     icon: Sparkles,
     color: "text-pink-400",
     badgeBg: "bg-pink-500/10",
@@ -168,7 +168,7 @@ export default function SequenceStepCard({
           {step.template?.aiPrompt && (
             <div className="flex items-center gap-1.5 text-[11px] text-pink-300 bg-pink-500/10 px-2 py-0.5 rounded-md border border-pink-500/20 w-fit mt-1">
               <Sparkles className="h-3 w-3 shrink-0" />
-              <span>AI Persona Generator Enabled</span>
+              <span>AI Personalization Enabled</span>
             </div>
           )}
         </div>
@@ -178,7 +178,7 @@ export default function SequenceStepCard({
         <div className="rounded-lg bg-surface-950 p-3 border border-white/5 flex items-center gap-3">
           <Clock className="h-4 w-4 text-amber-400" />
           <span className="text-xs text-gray-300">
-            Pauses workflow for <strong className="text-white">{step.delay?.value || 3} {step.delay?.unit || "days"}</strong> before proceeding to next action.
+            Pauses campaign for <strong className="text-white">{step.delay?.value || 3} {step.delay?.unit || "days"}</strong> before continuing to the next step.
           </span>
         </div>
       )}
@@ -188,13 +188,13 @@ export default function SequenceStepCard({
           <div className="flex items-center gap-2 text-xs text-purple-300 font-mono">
             <GitBranch className="h-3.5 w-3.5" />
             <span>
-              If {step.conditions?.field === "replyReceived" ? "lead has not replied" : step.conditions?.field || "condition"}
+              If {step.conditions?.field === "replyReceived" ? "contact has not replied" : step.conditions?.field || "condition"}
             </span>
           </div>
           <p className="text-xs text-gray-400">
-            Action if condition fails:{" "}
+            Action if condition isn&apos;t met:{" "}
             <span className="text-purple-400 font-medium capitalize">
-              {step.conditions?.actionOnFalse || "Stop Sequence"}
+              {step.conditions?.actionOnFalse || "Stop Campaign"}
             </span>
           </p>
         </div>
@@ -228,10 +228,10 @@ export default function SequenceStepCard({
         <div className="rounded-lg bg-surface-950 p-3.5 border border-white/5 space-y-1">
           <div className="flex items-center gap-1.5 text-xs text-pink-300 font-medium">
             <Sparkles className="h-3.5 w-3.5" />
-            <span>Generative AI Deep Research & Lead Personalization</span>
+            <span>AI Research & Personalization</span>
           </div>
           <p className="text-xs text-gray-400 line-clamp-2">
-            {step.aiActionConfig?.prompt || "Analyze lead industry and synthesize 3 value-add talking points"}
+            {step.aiActionConfig?.prompt || "Analyze contact's company and generate personalized talking points"}
           </p>
         </div>
       )}

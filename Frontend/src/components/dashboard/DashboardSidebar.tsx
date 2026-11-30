@@ -39,18 +39,18 @@ const navSections: NavSection[] = [
     ],
   },
   {
-    title: "OUTREACH PIPELINE",
+    title: "OUTREACH",
     items: [
-      { label: "Mailboxes", to: "/dashboard/mailboxes", icon: Mail },
-      { label: "Leads", to: "/dashboard/leads", icon: Users },
-      { label: "Sequences", to: "/dashboard/sequences", icon: Workflow },
+      { label: "Email Accounts", to: "/dashboard/mailboxes", icon: Mail },
+      { label: "Contacts", to: "/dashboard/leads", icon: Users },
+      { label: "Campaigns", to: "/dashboard/sequences", icon: Workflow },
       { label: "Inbox & Replies", to: "/dashboard/inbox", icon: Inbox, hasUnreadBadge: true },
     ],
   },
   {
-    title: "AI STUDIO",
+    title: "EMAIL GENERATOR",
     items: [
-      { label: "Batch History", to: "/dashboard/batches", icon: History },
+      { label: "Bulk Email History", to: "/dashboard/batches", icon: History },
     ],
   },
   {

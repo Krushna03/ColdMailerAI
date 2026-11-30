@@ -142,10 +142,10 @@ export default function EnrollLeadsModal({
       <DialogContent className="max-w-2xl bg-surface-950 border border-white/10 text-white max-h-[85vh] flex flex-col pb-4 pt-4">
         <DialogHeader>
           <DialogTitle className="text-xl font-bold flex items-center gap-2">
-            <span>Enroll Leads into "{sequenceName}"</span>
+            <span>Add Contacts to "{sequenceName}"</span>
           </DialogTitle>
           <DialogDescription className="text-gray-400 text-xs">
-            Select specific leads or enroll automatically from a dynamic saved segment.
+            Choose individual contacts or add a saved smart list.
           </DialogDescription>
         </DialogHeader>
 
@@ -153,18 +153,18 @@ export default function EnrollLeadsModal({
         <div className="rounded-lg bg-surface-900/60 border border-white/10 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2 pl-2">
             <Mail className="h-4 w-4 text-gray-400" />
-            <span className="text-xs font-semibold text-gray-300">Sending Mailbox:</span>
+            <span className="text-xs font-semibold text-gray-300">Sending Account:</span>
           </div>
           <Select
             value={selectedMailboxId || "auto"}
             onValueChange={(val) => setSelectedMailboxId(val === "auto" ? "" : val)}
           >
             <SelectTrigger className="bg-surface-950 border-white/10 text-xs text-white h-8 max-w-[260px] rounded-md focus:ring-brand">
-              <SelectValue placeholder="Sequence Default / Auto Mailbox" />
+              <SelectValue placeholder="Campaign Default / Auto Account" />
             </SelectTrigger>
             <SelectContent className="bg-surface-950 border-white/15 text-white">
               <SelectItem value="auto" className="text-xs">
-                Sequence Default / Auto Mailbox
+                Campaign Default / Auto Account
               </SelectItem>
               {mailboxes.map((mb) => (
                 <SelectItem key={mb._id} value={mb._id} className="text-xs">
@@ -186,7 +186,7 @@ export default function EnrollLeadsModal({
                 : "border-transparent text-gray-400 hover:text-white"
             }`}
           >
-            Select from Leads ({selectedLeadIds.length} selected)
+            Select Contacts ({selectedLeadIds.length} selected)
           </button>
           <button
             type="button"
@@ -197,7 +197,7 @@ export default function EnrollLeadsModal({
                 : "border-transparent text-gray-400 hover:text-white"
             }`}
           >
-            Dynamic Saved Segment
+            Smart List
           </button>
         </div>
 
@@ -210,7 +210,7 @@ export default function EnrollLeadsModal({
                 <Input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search leads by name, email, or company..."
+                  placeholder="Search contacts by name, email, or company..."
                   className="pl-9 h-8 text-xs bg-surface-900 border-white/10 text-white"
                 />
               </div>
@@ -231,10 +231,10 @@ export default function EnrollLeadsModal({
             {/* Available leads count info */}
             <div className="flex items-center justify-between text-[11px] text-gray-400 px-1 mb-1.5">
               <span>
-                {leads.length} lead{leads.length === 1 ? "" : "s"} available
+                {leads.length} contact{leads.length === 1 ? "" : "s"} available
                 {enrolledIdsSet.size > 0 && (
                   <span className="text-gray-500 ml-1">
-                    ({enrolledIdsSet.size} already enrolled)
+                    ({enrolledIdsSet.size} already added)
                   </span>
                 )}
               </span>
@@ -249,14 +249,14 @@ export default function EnrollLeadsModal({
               {leadsLoading ? (
                 <div className="flex items-center justify-center h-40 text-gray-400 text-xs">
                   <Loader2 className="h-5 w-5 animate-spin mr-2" />
-                  Loading workspace leads...
+                  Loading contacts...
                 </div>
               ) : leads.length === 0 ? (
                 <div className="flex flex-col items-center justify-center h-40 text-gray-400 text-xs text-center p-4">
                   {rawLeads.length > 0 ? (
-                    <p>All matching leads are already enrolled in this sequence.</p>
+                    <p>All matching contacts are already in this campaign.</p>
                   ) : (
-                    <p>No leads found matching your search.</p>
+                    <p>No contacts found matching your search.</p>
                   )}
                 </div>
               ) : (
@@ -314,19 +314,19 @@ export default function EnrollLeadsModal({
         {tab === "segment" && (
           <div className="flex-1 overflow-y-auto custom-scroll space-y-2">
             <p className="text-xs text-gray-400 mb-2">
-              Select a dynamic segment to automatically enroll all matching leads:
+              Select a smart list to add all matching contacts automatically:
             </p>
             {segmentsLoading ? (
               <div className="flex items-center justify-center h-40 text-gray-400 text-xs">
                 <Loader2 className="h-5 w-5 animate-spin mr-2" />
-                Loading saved segments...
+                Loading smart lists...
               </div>
             ) : segments.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-40 text-gray-400 text-xs text-center border border-dashed border-white/10 rounded-lg p-4">
                 <Layers className="h-6 w-6 mb-2 text-gray-400" />
-                <p>No saved segments found in this workspace.</p>
+                <p>No smart lists found yet.</p>
                 <p className="text-[11px] text-gray-400 mt-1">
-                  Create a saved segment from the Leads page to dynamically enroll leads by filters.
+                  Create a smart list on the Contacts page to group contacts automatically by filters.
                 </p>
               </div>
             ) : (
@@ -384,7 +384,7 @@ export default function EnrollLeadsModal({
               </span>
             ) : (
               <span>
-                Enroll {tab === "leads" ? `${selectedLeadIds.length} Leads` : "Segment"}
+                Add {tab === "leads" ? `${selectedLeadIds.length} Contacts` : "Smart List"}
               </span>
             )}
           </Button>

@@ -326,7 +326,7 @@ export default function CsvImportPreviewDialog({
               >
                 <ShieldCheck className="h-4 w-4 text-emerald-400" />
                 <span>
-                  Run background email deliverability verification (Syntax, Disposable domains, MX records & Risk Scoring)
+                  Run email verification automatically (checks format, disposable domains & mail servers)
                 </span>
               </label>
             </div>
@@ -467,7 +467,7 @@ export default function CsvImportPreviewDialog({
             >
               {isImporting
                 ? "Importing..."
-                : `Import ${validCount} lead${validCount === 1 ? "" : "s"}`}
+                : `Import ${validCount} contact${validCount === 1 ? "" : "s"}`}
             </Button>
           </DialogFooter>
         </DialogContent>

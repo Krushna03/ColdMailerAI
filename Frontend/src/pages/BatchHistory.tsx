@@ -176,16 +176,16 @@ export default function BatchHistory() {
 
   return (
     <div className="flex flex-col gap-5 h-[calc(100vh-6rem)] font-sans">
-      <Seo title="Batch History" path="/dashboard/batches" noIndex />
+      <Seo title="Bulk Email History" path="/dashboard/batches" noIndex />
 
       {/* Page Header */}
       <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between border-b border-white/10 pb-3.5">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-white sm:text-2xl">
-            Batch Email History
+            Bulk Email History
           </h1>
           <p className="mt-0.5 text-xs text-gray-400">
-            Audit logs and AI outreach statistics for bulk email jobs.
+            Review past bulk email jobs and view the generated email drafts.
           </p>
         </div>
       </div>
@@ -202,9 +202,9 @@ export default function BatchHistory() {
           <div className="flex h-12 w-12 items-center justify-center rounded-md bg-white/5 text-gray-300 border border-white/10">
             <History className="h-6 w-6" />
           </div>
-          <h3 className="mt-3 text-base font-semibold text-white">No Batch History Found</h3>
+          <h3 className="mt-3 text-base font-semibold text-white">No Bulk Email History Found</h3>
           <p className="mt-1 max-w-sm text-xs text-gray-400">
-            You haven&apos;t executed any batch email jobs yet. Select leads from your Leads table to start a batch.
+            You haven&apos;t generated any bulk email batches yet. Select contacts from your Contacts list to start a batch.
           </p>
         </div>
       ) : (
@@ -215,7 +215,7 @@ export default function BatchHistory() {
             className="w-full lg:w-[320px] shrink-0 flex flex-col gap-3 overflow-y-auto custom-scroll pr-1"
           >
             <div className="text-[11px] font-semibold uppercase tracking-wider text-gray-500 px-1">
-              Previous Operations ({jobsList.length})
+              Past Runs ({jobsList.length})
             </div>
             <div className="space-y-2">
               {jobsList.map((job) => {
@@ -249,7 +249,7 @@ export default function BatchHistory() {
                       <div className="flex items-center gap-2 mt-1.5 text-[11px] text-gray-400">
                         <span>{dateLabel}</span>
                         <span>•</span>
-                        <span className="font-mono text-xs">{job.totalLeads} leads</span>
+                        <span className="font-mono text-xs">{job.totalLeads} contacts</span>
                       </div>
                     </div>
                     <ChevronRight
@@ -278,7 +278,7 @@ export default function BatchHistory() {
                   <div className="min-w-0">
                     <div className="flex items-center gap-2.5 mb-1.5 flex-wrap">
                       <h2 className="text-base font-semibold text-white truncate">
-                        Batch #{selectedJob._id.slice(-8).toUpperCase()}
+                        Bulk Run #{selectedJob._id.slice(-8).toUpperCase()}
                       </h2>
                       {getStatusBadge(selectedJob.status)}
                     </div>
@@ -305,7 +305,7 @@ export default function BatchHistory() {
                       disabled={deleteBatchJob.isPending}
                       onClick={() => setDeletingJobId(selectedJob._id)}
                       className="h-8 border-red-500/30 bg-red-500/10 text-xs text-red-300 hover:bg-red-500/20 gap-1.5"
-                      title="Delete this batch job record"
+                      title="Delete this bulk email run"
                     >
                       <Trash2 className="h-3.5 w-3.5 text-red-400" />
                     </Button>
@@ -315,7 +315,7 @@ export default function BatchHistory() {
                 {/* Progress Summary Metrics */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div className="rounded-md border border-white/10 bg-surface-950 p-3">
-                    <p className="text-[11px] font-medium text-gray-400 uppercase tracking-wider">Total Leads</p>
+                    <p className="text-[11px] font-medium text-gray-400 uppercase tracking-wider">Total Contacts</p>
                     <p className="mt-1 text-lg font-semibold text-white font-mono">{selectedJob.totalLeads}</p>
                   </div>
                   <div className="rounded-md border border-white/10 bg-surface-950 p-3">
@@ -363,7 +363,7 @@ export default function BatchHistory() {
                       <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
                       <Input
                         type="text"
-                        placeholder="Search lead name, company, email, or error..."
+                        placeholder="Search contact name, company, email, or error..."
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
                         className="pl-8 h-8 rounded-md border-white/15 bg-surface-950 text-xs text-white placeholder:text-gray-500 focus-visible:ring-brand-400/40"
@@ -391,7 +391,7 @@ export default function BatchHistory() {
                           <div className="min-w-0">
                             <div className="flex items-center gap-2 mb-0.5">
                               <span className="font-semibold text-xs text-white truncate">
-                                {res.leadName || "Lead"}
+                                {res.leadName || "Contact"}
                               </span>
                               {res.leadCompany && (
                                 <span className="text-[11px] text-gray-400 truncate">
@@ -439,7 +439,7 @@ export default function BatchHistory() {
               </div>
             ) : (
               <div className="flex flex-1 flex-col items-center justify-center text-center p-8">
-                <p className="text-gray-400 text-xs">Select a batch operation to inspect details.</p>
+                <p className="text-gray-400 text-xs">Select a bulk email run to view details.</p>
               </div>
             )}
           </div>
@@ -485,9 +485,9 @@ export default function BatchHistory() {
         onOpenChange={(val: boolean) => {
           if (!val) setDeletingJobId(null);
         }}
-        title="Are you sure you want to delete this batch job?"
-        description="This action will permanently delete this batch job record from your history."
-        confirmText="Yes, Delete Batch"
+        title="Are you sure you want to delete this bulk email run?"
+        description="This action will permanently remove this record from your history."
+        confirmText="Yes, Delete Run"
         isDeleting={deleteBatchJob.isPending}
         onConfirm={async () => {
           if (deletingJobId) {

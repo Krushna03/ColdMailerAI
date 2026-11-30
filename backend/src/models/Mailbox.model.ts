@@ -217,7 +217,7 @@ const MailboxSchema = new Schema<IMailbox, MailboxModelType, IMailboxMethods>(
   { timestamps: true }
 );
 
-MailboxSchema.index({ workspaceId: 1, email: 1 }, { unique: true });
+MailboxSchema.index({ workspaceId: 1, email: 1, provider: 1 }, { unique: true });
 MailboxSchema.index({ workspaceId: 1, status: 1 });
 MailboxSchema.index({ workspaceId: 1, isDefault: 1 });
 
@@ -295,3 +295,8 @@ MailboxSchema.methods.recordSendFailure = async function (
 export const Mailbox =
   (mongoose.models.Mailbox as MailboxModelType) ||
   mongoose.model<IMailbox, MailboxModelType>("Mailbox", MailboxSchema);
+
+// Drop legacy index in MongoDB if it exists to allow distinct providers for the same email address
+if (Mailbox.collection) {
+  Mailbox.collection.dropIndex("workspaceId_1_email_1").catch(() => {});
+}

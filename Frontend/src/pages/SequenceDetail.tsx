@@ -160,7 +160,7 @@ export default function SequenceDetail() {
     return (
       <div className="flex flex-col items-center justify-center py-32 text-gray-400">
         <Loader2 className="h-8 w-8 animate-spin text-brand mb-3" />
-        <p className="text-sm">Loading workflow sequence...</p>
+        <p className="text-sm">Loading campaign...</p>
       </div>
     );
   }
@@ -169,10 +169,10 @@ export default function SequenceDetail() {
     return (
       <div className="rounded-xl border border-white/10 bg-surface-900 p-8 text-center text-white">
         <AlertCircle className="h-10 w-10 text-red-400 mx-auto mb-3" />
-        <h2 className="text-xl font-bold mb-2">Sequence Not Found</h2>
-        <p className="text-sm text-gray-400 mb-4">The requested sequence does not exist or has been deleted.</p>
+        <h2 className="text-xl font-bold mb-2">Campaign Not Found</h2>
+        <p className="text-sm text-gray-400 mb-4">The requested campaign does not exist or has been deleted.</p>
         <Button asChild variant="outline" className="border-white/10 text-white">
-          <Link to="/dashboard/sequences">Return to Sequences</Link>
+          <Link to="/dashboard/sequences">Return to Campaigns</Link>
         </Button>
       </div>
     );
@@ -374,8 +374,8 @@ export default function SequenceDetail() {
   return (
     <div className="space-y-6 text-white pb-12 -mt-4">
       <Seo
-        title={`${sequence.name} — Sequence Workflow | ColdMailerAI`}
-        description="Configure sequence steps, condition branches, and lead cadence enrollments."
+        title={`${sequence.name} — Campaign | ColdMailerAI`}
+        description="Configure campaign steps, rules, and contacts."
       />
 
       {/* Sticky Top Header & Tabs Wrapper */}
@@ -415,7 +415,7 @@ export default function SequenceDetail() {
                 disabled={saveStepsMutation.isPending}
                 className="h-8 px-3 text-xs font-medium rounded-md bg-emerald-600 text-white hover:bg-emerald-500 shadow-none transition-colors flex items-center gap-1.5"
               >
-                {saveStepsMutation.isPending ? "Saving..." : "Save Pipeline"}
+                {saveStepsMutation.isPending ? "Saving..." : "Save Steps"}
               </Button>
             )}
 
@@ -429,12 +429,12 @@ export default function SequenceDetail() {
               {isActive ? (
                 <>
                   <Pause className="h-3 w-3 text-amber-400" />
-                  <span>Pause Sequence</span>
+                  <span>Pause Campaign</span>
                 </>
               ) : (
                 <>
                   <Play className="h-3 w-3 text-white" />
-                  <span>Activate Sequence</span>
+                  <span>Activate Campaign</span>
                 </>
               )}
             </Button>
@@ -445,7 +445,7 @@ export default function SequenceDetail() {
               className="h-8 px-3 text-xs font-medium rounded-md bg-brand text-white hover:bg-brand-400 shadow-none transition-colors flex items-center gap-1.5"
             >
               <Users className="h-3.5 w-3.5" />
-              <span>Enroll Leads</span>
+              <span>Add Contacts</span>
             </Button>
 
             <Button
@@ -453,7 +453,7 @@ export default function SequenceDetail() {
               variant="outline"
               onClick={() => triggerRunMutation.mutate()}
               disabled={triggerRunMutation.isPending}
-              title="Execute due sequence steps immediately"
+              title="Send scheduled emails that are due now"
               className="h-8 w-8 p-0 rounded-md border border-white/15 bg-surface-900 text-gray-300 hover:text-white hover:bg-white/5 transition-colors flex items-center justify-center shrink-0"
             >
               <RefreshCw
@@ -474,7 +474,7 @@ export default function SequenceDetail() {
               }`}
           >
             <Layers className="h-3.5 w-3.5" />
-            <span>Cadence ({localSteps.length})</span>
+            <span>Steps ({localSteps.length})</span>
           </button>
 
           <button
@@ -486,7 +486,7 @@ export default function SequenceDetail() {
               }`}
           >
             <Users className="h-3.5 w-3.5" />
-            <span>Enrolled Leads ({enrollments.length})</span>
+            <span>Contacts ({enrollments.length})</span>
           </button>
 
           <button
@@ -498,7 +498,7 @@ export default function SequenceDetail() {
               }`}
           >
             <Send className="h-3.5 w-3.5" />
-            <span>Outbox & Queue</span>
+            <span>Send Queue</span>
           </button>
 
           <button
@@ -522,9 +522,9 @@ export default function SequenceDetail() {
         <div className="space-y-6">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-sm sm:text-base font-semibold text-white">Execution Sequence Pipeline</h3>
+              <h3 className="text-sm sm:text-base font-semibold text-white">Campaign Steps</h3>
               <p className="text-xs text-gray-400">
-                Steps execute sequentially. Delays, conditions, and actions automatically guide each lead through the funnel.
+                Steps run in order. Wait times, rules, and emails automatically guide each contact through the campaign.
               </p>
             </div>
             <Button
@@ -542,9 +542,9 @@ export default function SequenceDetail() {
               <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-md border border-white/10 bg-white/5 text-gray-300">
                 <Workflow className="h-5 w-5 text-brand-300" />
               </div>
-              <h4 className="mt-3 text-base sm:text-md font-semibold text-white tracking-tight">No Steps Configured</h4>
+              <h4 className="mt-3 text-base sm:text-md font-semibold text-white tracking-tight">No Steps Added</h4>
               <p className="mx-auto mt-1 max-w-md text-xs sm:text-[13px] text-gray-400">
-                Add your initial email or condition rule to begin this sequence.
+                Add your first email or rule to start building this campaign.
               </p>
               <Button
                 type="button"
@@ -603,7 +603,7 @@ export default function SequenceDetail() {
                   className="w-full py-2.5 rounded-lg border border-dashed border-white/15 hover:border-brand/40 bg-surface-900/40 hover:bg-white/5 text-gray-400 hover:text-white transition-colors flex items-center justify-center gap-2 text-xs font-medium"
                 >
                   <Plus className="h-3.5 w-3.5 text-brand-300" />
-                  <span>Add Step to Pipeline</span>
+                  <span>Add Step</span>
                 </button>
               </div>
             </div>
@@ -616,9 +616,9 @@ export default function SequenceDetail() {
         <div className="space-y-4">
           <div className="flex items-center justify-between">
             <div>
-              <h3 className="text-base font-bold text-white">Enrolled Cadence Leads</h3>
+              <h3 className="text-base font-bold text-white">Contacts in Campaign</h3>
               <p className="text-xs text-gray-400">
-                Track each lead's current step, next scheduled send date, and execution history.
+                Track each contact's current step, next scheduled email, and activity history.
               </p>
             </div>
             <Button
@@ -627,28 +627,28 @@ export default function SequenceDetail() {
               className="bg-brand text-white hover:bg-brand-400 text-xs font-semibold h-8"
             >
               <Users className="h-3.5 w-3.5 mr-1.5" />
-              Enroll More Leads
+              Add More Contacts
             </Button>
           </div>
 
           {enrollmentsLoading ? (
             <div className="py-20 text-center text-xs text-gray-400">
               <Loader2 className="h-6 w-6 animate-spin text-brand mx-auto mb-2" />
-              Loading enrolled leads...
+              Loading contacts...
             </div>
           ) : enrollments.length === 0 ? (
             <div className="rounded-xl border border-dashed border-white/10 bg-surface-900/30 p-12 text-center">
               <Users className="h-10 w-10 text-gray-400 mx-auto mb-3 opacity-60" />
-              <h4 className="text-base font-bold text-white mb-1">No Leads Enrolled Yet</h4>
+              <h4 className="text-base font-bold text-white mb-1">No Contacts Added Yet</h4>
               <p className="text-xs text-gray-400 max-w-sm mx-auto mb-4">
-                Enroll leads from your database or saved segments to launch this outreach cadence.
+                Add contacts from your list or saved lists to start this campaign.
               </p>
               <Button
                 type="button"
                 onClick={() => setEnrollModalOpen(true)}
                 className="bg-brand text-white hover:bg-brand-400 text-xs font-semibold"
               >
-                Enroll Leads Now
+                Add Contacts Now
               </Button>
             </div>
           ) : (
@@ -657,10 +657,10 @@ export default function SequenceDetail() {
                 <table className="w-full text-left text-xs text-gray-300">
                   <thead className="bg-surface-950 text-gray-400 text-[11px] uppercase tracking-wider border-b border-white/10">
                     <tr>
-                      <th className="px-4 py-3 font-semibold">Lead</th>
+                      <th className="px-4 py-3 font-semibold">Contact</th>
                       <th className="px-4 py-3 font-semibold">Current Step</th>
                       <th className="px-4 py-3 font-semibold">Status</th>
-                      <th className="px-4 py-3 font-semibold">Next Run</th>
+                      <th className="px-4 py-3 font-semibold">Next Email</th>
                       <th className="px-4 py-3 font-semibold text-right">Actions</th>
                     </tr>
                   </thead>
@@ -757,7 +757,7 @@ export default function SequenceDetail() {
                                       status: "paused",
                                     })
                                   }
-                                  title="Pause lead cadence"
+                                  title="Pause contact campaign"
                                   className="p-1 rounded text-gray-400 hover:text-amber-400 hover:bg-white/10"
                                 >
                                   <Pause className="h-3.5 w-3.5" />
@@ -773,7 +773,7 @@ export default function SequenceDetail() {
                                         status: "active",
                                       })
                                     }
-                                    title="Resume lead cadence"
+                                    title="Resume contact campaign"
                                     className="p-1 rounded text-gray-400 hover:text-emerald-400 hover:bg-white/10"
                                   >
                                     <Play className="h-3.5 w-3.5" />
@@ -800,10 +800,10 @@ export default function SequenceDetail() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/10">
             <div>
               <h2 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
-                <span>Sequence & Cadence Settings</span>
+                <span>Campaign Settings</span>
               </h2>
               <p className="text-xs text-gray-400 mt-0.5">
-                Manage general details, sending schedules, automation stop rules, and lifecycle controls.
+                Manage campaign name, sending schedule, stop rules, and account controls.
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -849,7 +849,7 @@ export default function SequenceDetail() {
               <div>
                 <div className="flex justify-between items-center mb-1.5">
                   <label className="text-xs font-semibold text-gray-300">
-                    Sequence Name <span className="text-red-400">*</span>
+                    Campaign Name <span className="text-red-400">*</span>
                   </label>
                   <span className="text-[11px] text-gray-500">{settingsName.length}/100</span>
                 </div>
@@ -883,7 +883,7 @@ export default function SequenceDetail() {
               {/* Lifecycle Status Selector */}
               <div>
                 <label className="text-xs font-semibold text-gray-300 block mb-1.5">
-                  Lifecycle Status
+                  Campaign Status
                 </label>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {[
@@ -918,25 +918,25 @@ export default function SequenceDetail() {
           {/* CARD 2: DELIVERY & SENDING SCHEDULE */}
           <div className="rounded-xl border border-white/10 bg-surface-900/90 p-5 space-y-4 shadow-sm">
             <div className="flex items-center gap-2 pb-2 border-b border-white/5">
-              <h3 className="text-base font-semibold text-white">Delivery & Sending Window</h3>
+              <h3 className="text-base font-semibold text-white">Sending Schedule</h3>
             </div>
 
             <div className="space-y-4">
               {/* Preferred Mailbox */}
               <div>
                 <label className="text-xs font-semibold text-gray-300 block mb-1.5">
-                  Default Outbound Mailbox
+                  Default Sending Account
                 </label>
                 <Select
                   value={settingsMailboxId || "auto"}
                   onValueChange={(val) => setSettingsMailboxId(val === "auto" ? "" : val)}
                 >
                   <SelectTrigger className="w-full bg-surface-950 border-white/10 text-xs text-white h-9 rounded-lg">
-                    <SelectValue placeholder="Auto-select first available active mailbox" />
+                    <SelectValue placeholder="Auto-select first available active account" />
                   </SelectTrigger>
                   <SelectContent className="bg-surface-950 border-white/15 text-white">
                     <SelectItem value="auto" className="text-xs">
-                      Auto-select first available active mailbox
+                      Auto-select first available active account
                     </SelectItem>
                     {mailboxes.map((mb) => (
                       <SelectItem key={mb._id} value={mb._id} className="text-xs">
@@ -946,7 +946,7 @@ export default function SequenceDetail() {
                   </SelectContent>
                 </Select>
                 <p className="text-[11px] text-gray-500 mt-1">
-                  Emails dispatched from this cadence will prioritize this mailbox configuration.
+                  Emails sent from this campaign will use this account first.
                 </p>
               </div>
 
@@ -1060,7 +1060,7 @@ export default function SequenceDetail() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                 <div>
                   <label className="text-xs font-semibold text-gray-300 block mb-1.5">
-                    Max Daily Enrollments
+                    Max Daily Contacts
                   </label>
                   <Input
                     type="number"
@@ -1071,7 +1071,7 @@ export default function SequenceDetail() {
                     className="bg-surface-950 border-white/10 text-xs text-white h-9 rounded-lg"
                   />
                   <span className="text-[11px] text-gray-500 mt-1 block">
-                    Paces new leads enrolled per day to protect domain reputation.
+                    Limits how many new contacts start each day to protect your sender reputation.
                   </span>
                 </div>
 
@@ -1080,7 +1080,7 @@ export default function SequenceDetail() {
                     onClick={() => setSettingsTrackOpens(!settingsTrackOpens)}
                     className="flex items-center justify-between p-2 rounded-lg bg-surface-950 border border-white/5 cursor-pointer hover:border-white/10"
                   >
-                    <span className="text-xs text-gray-300">Track Email Opens (Pixel)</span>
+                    <span className="text-xs text-gray-300">Track Email Opens</span>
                     <Checkbox
                       checked={settingsTrackOpens}
                       onCheckedChange={(val) => setSettingsTrackOpens(Boolean(val))}
@@ -1091,7 +1091,7 @@ export default function SequenceDetail() {
                     onClick={() => setSettingsTrackClicks(!settingsTrackClicks)}
                     className="flex items-center justify-between p-2 rounded-lg bg-surface-950 border border-white/5 cursor-pointer hover:border-white/10"
                   >
-                    <span className="text-xs text-gray-300">Track Link Clicks (Redirect)</span>
+                    <span className="text-xs text-gray-300">Track Link Clicks</span>
                     <Checkbox
                       checked={settingsTrackClicks}
                       onCheckedChange={(val) => setSettingsTrackClicks(Boolean(val))}
@@ -1106,7 +1106,7 @@ export default function SequenceDetail() {
           {/* CARD 3: AUTOMATION & STOP RULES */}
           <div className="rounded-xl border border-white/10 bg-surface-900/90 p-5 space-y-4 shadow-sm">
             <div className="flex items-center gap-2 pb-2 border-b border-white/5">
-              <h3 className="text-base font-semibold text-white">Automation & Stop Triggers</h3>
+              <h3 className="text-base font-semibold text-white">Auto-Stop Rules</h3>
             </div>
 
             <div className="space-y-2.5">
@@ -1117,10 +1117,10 @@ export default function SequenceDetail() {
               >
                 <div className="pr-4">
                   <span className="text-xs font-semibold text-white block">
-                    Stop Sequence on Lead Reply
+                    Pause Campaign on Reply
                   </span>
                   <span className="text-[11px] text-gray-400">
-                    Immediately halts remaining sequence follow-ups the moment an enrolled lead replies.
+                    Automatically stops follow-up emails the moment a contact replies.
                   </span>
                 </div>
                 <Checkbox
@@ -1137,10 +1137,10 @@ export default function SequenceDetail() {
               >
                 <div className="pr-4">
                   <span className="text-xs font-semibold text-white block">
-                    Stop Sequence on Meeting Scheduled
+                    Pause Campaign When Meeting Scheduled
                   </span>
                   <span className="text-[11px] text-gray-400">
-                    Stops subsequent cadence steps once a calendar meeting is booked or lead status changes to Meeting.
+                    Stops remaining steps once a meeting is booked or contact status changes to Meeting.
                   </span>
                 </div>
                 <Checkbox
@@ -1157,10 +1157,10 @@ export default function SequenceDetail() {
               >
                 <div className="pr-4">
                   <span className="text-xs font-semibold text-white block">
-                    Stop Sequence on Link Click
+                    Pause Campaign on Link Click
                   </span>
                   <span className="text-[11px] text-gray-400">
-                    Stops cadence if the prospect engages by clicking any link in an email.
+                    Stops campaign if the contact clicks any link inside an email.
                   </span>
                 </div>
                 <Checkbox
@@ -1177,10 +1177,10 @@ export default function SequenceDetail() {
               >
                 <div className="pr-4">
                   <span className="text-xs font-semibold text-white block">
-                    Allow Lead Re-enrollment
+                    Allow Re-adding Contacts
                   </span>
                   <span className="text-[11px] text-gray-400">
-                    Permits leads that previously completed this cadence to be enrolled again in the future.
+                    Lets contacts who already finished this campaign be added again later.
                   </span>
                 </div>
                 <Checkbox
@@ -1201,9 +1201,9 @@ export default function SequenceDetail() {
 
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-3.5 rounded-lg bg-surface-950/60 border border-red-500/10">
               <div>
-                <span className="text-xs font-semibold text-white block">Duplicate Cadence</span>
+                <span className="text-xs font-semibold text-white block">Duplicate Campaign</span>
                 <span className="text-[11px] text-gray-400">
-                  Create an exact clone of this sequence, including all {localSteps.length} pipeline steps and configuration.
+                  Create an exact copy of this campaign, including all {localSteps.length} steps and settings.
                 </span>
               </div>
               <Button
@@ -1218,15 +1218,15 @@ export default function SequenceDetail() {
                 ) : (
                   <Copy className="h-3.5 w-3.5" />
                 )}
-                <span>Clone Sequence</span>
+                <span>Duplicate Campaign</span>
               </Button>
             </div>
 
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-3.5 rounded-lg bg-red-950/20 border border-red-500/20">
               <div>
-                <span className="text-xs font-semibold text-red-300 block">Delete Sequence</span>
+                <span className="text-xs font-semibold text-red-300 block">Delete Campaign</span>
                 <span className="text-[11px] text-gray-400">
-                  Permanently delete this cadence, all pipeline steps, queued messages, and lead enrollments.
+                  Permanently delete this campaign, all steps, scheduled emails, and contact lists.
                 </span>
               </div>
               <Button
@@ -1235,7 +1235,7 @@ export default function SequenceDetail() {
                 className="bg-red-600/90 hover:bg-red-600 text-white text-xs font-semibold shrink-0 flex items-center gap-1.5"
               >
                 <Trash2 className="h-3.5 w-3.5" />
-                <span>Delete Sequence</span>
+                <span>Delete Campaign</span>
               </Button>
             </div>
           </div>
@@ -1286,12 +1286,12 @@ export default function SequenceDetail() {
               <AlertTriangle className="h-5 w-5" />
             </div>
             <DialogTitle className="text-base font-bold text-white">
-              Delete Sequence "{sequence.name}"?
+              Delete Campaign "{sequence.name}"?
             </DialogTitle>
             <DialogDescription className="text-xs text-gray-400 leading-relaxed pt-1">
-              Are you sure you want to permanently delete this sequence? This will remove all{" "}
-              <strong className="text-white font-medium">{localSteps.length} steps</strong>, cancel any{" "}
-              <strong className="text-white font-medium">{enrollments.length} lead enrollments</strong>, and purge all queued outbox jobs.
+              Are you sure you want to permanently delete this campaign? This will remove all{" "}
+              <strong className="text-white font-medium">{localSteps.length} steps</strong>, remove{" "}
+              <strong className="text-white font-medium">{enrollments.length} contacts</strong>, and cancel all queued emails.
               This action cannot be undone.
             </DialogDescription>
           </DialogHeader>
@@ -1320,7 +1320,7 @@ export default function SequenceDetail() {
               ) : (
                 <>
                   <Trash2 className="h-3.5 w-3.5" />
-                  <span>Yes, Delete Sequence</span>
+                  <span>Yes, Delete Campaign</span>
                 </>
               )}
             </Button>

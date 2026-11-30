@@ -104,7 +104,7 @@ export default function AddFollowUpDialog({
             Schedule follow-up
           </DialogTitle>
           <DialogDescription className="text-xs text-gray-400">
-            Set a reminder date and an optional note. This stays on the lead timeline.
+            Set a reminder date and an optional note. This stays on this contact&apos;s timeline.
           </DialogDescription>
         </DialogHeader>
 

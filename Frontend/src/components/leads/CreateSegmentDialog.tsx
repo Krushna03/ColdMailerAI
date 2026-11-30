@@ -161,10 +161,10 @@ export default function CreateSegmentDialog({ open, onOpenChange, onSegmentCreat
           <div className="flex items-start gap-3.5">
             <div className="pr-6">
               <DialogTitle className="text-lg sm:text-[19px] font-bold text-white tracking-tight">
-                Create Dynamic Segment
+                Create Smart List
               </DialogTitle>
               <DialogDescription className="text-xs sm:text-xs text-gray-400 mt-1 leading-normal">
-                Define rules to automatically group matching leads. Saved queries run dynamically in real time.
+                Set filters to automatically group matching contacts in real time.
               </DialogDescription>
             </div>
           </div>
@@ -182,7 +182,7 @@ export default function CreateSegmentDialog({ open, onOpenChange, onSegmentCreat
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start">
                 <div className="sm:col-span-8">
                   <label className="text-xs font-semibold text-gray-200 block mb-1.5">
-                    Segment Name <span className="text-brand-400">*</span>
+                    List Name <span className="text-brand-400">*</span>
                   </label>
                   <Input
                     value={name}
@@ -239,7 +239,7 @@ export default function CreateSegmentDialog({ open, onOpenChange, onSegmentCreat
                   <Sliders className="h-3.5 w-3.5" />
                   <span>Filter Criteria</span>
                 </div>
-                <span className="text-[11px] text-gray-400">All rules combined via dynamic query</span>
+                <span className="text-[11px] text-gray-400">Matches all selected filters</span>
               </div>
 
               {/* Job Titles & Industry Row */}
@@ -381,7 +381,7 @@ export default function CreateSegmentDialog({ open, onOpenChange, onSegmentCreat
                 <div className="flex items-center justify-between mb-2">
                   <label className="text-xs font-medium text-gray-300 flex items-center gap-1.5">
                     <Users className="h-3.5 w-3.5 text-gray-400" />
-                    <span>Lead Statuses</span>
+                    <span>Contact Statuses</span>
                   </label>
                   <button
                     type="button"
@@ -441,7 +441,7 @@ export default function CreateSegmentDialog({ open, onOpenChange, onSegmentCreat
                     Saving...
                   </span>
                 ) : (
-                  "Save Dynamic Segment"
+                  "Save Smart List"
                 )}
               </Button>
             </div>

@@ -77,9 +77,9 @@ export default function LeadSequencesCard({
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <div>
-            <h3 className="text-sm font-semibold text-white">Automated Cadence Sequences</h3>
+            <h3 className="text-sm font-semibold text-white">Automated Campaigns</h3>
             <p className="mt-0.5 text-xs text-gray-400">
-              Active multi-step follow-up and engagement pipelines for this lead.
+              Active follow-up campaigns for this contact.
             </p>
           </div>
         </div>
@@ -96,10 +96,10 @@ export default function LeadSequencesCard({
                 <SelectValue
                   placeholder={
                     availableActiveSequences.length > 0
-                      ? "Enroll in sequence..."
+                      ? "Add to campaign..."
                       : enrolledSequenceIds.size > 0
-                        ? "All active cadences enrolled"
-                        : "No active cadences"
+                        ? "Already in all active campaigns"
+                        : "No active campaigns"
                   }
                 />
               </SelectTrigger>
@@ -136,7 +136,7 @@ export default function LeadSequencesCard({
               onClick={handleEnroll}
               className="bg-brand text-white hover:bg-brand-400 text-xs font-semibold h-8 px-3 rounded-md disabled:opacity-40"
             >
-              {enrollMutation.isPending ? "Enrolling..." : "Enroll"}
+              {enrollMutation.isPending ? "Adding..." : "Add to Campaign"}
             </Button>
           </div>
         )}
@@ -144,18 +144,18 @@ export default function LeadSequencesCard({
 
       {isReplied && (
         <div className="rounded-md border border-purple-500/10 px-3 py-2 text-xs text-purple-300 w-fit">
-          <strong>Notice:</strong> Prospect replied. Automated sequence emails are halted to protect sender reputation.
+          <strong>Notice:</strong> Contact replied. Automated campaign emails are paused.
         </div>
       )}
 
       {sequenceEnrollments.length === 0 ? (
         <div className="rounded-md border border-dashed border-white/10 bg-surface-950/60 p-4 text-center text-xs text-gray-400">
-          This lead is not currently enrolled in any active sequence. Enroll them above to begin automated cadence follow-ups.
+          This contact is not currently in any active campaign. Add them above to start automated follow-ups.
         </div>
       ) : (
         <div className="space-y-2.5">
           {sequenceEnrollments.map((enr: any) => {
-            const seqName = enr.sequenceId?.name || "Outreach Cadence";
+            const seqName = enr.sequenceId?.name || "Email Campaign";
             const seqId = enr.sequenceId?._id || enr.sequenceId;
             const isReplied = enr.stopReason === "replied";
             const isActive = enr.status === "active";
@@ -208,7 +208,7 @@ export default function LeadSequencesCard({
                     size="sm"
                     className="h-7 text-[11px] border border-white/15 bg-surface-900 text-white hover:bg-white/5 rounded-md"
                   >
-                    <Link to={`/dashboard/sequences/${seqId}`}>View Cadence</Link>
+                    <Link to={`/dashboard/sequences/${seqId}`}>View Campaign</Link>
                   </Button>
                 </div>
               </div>

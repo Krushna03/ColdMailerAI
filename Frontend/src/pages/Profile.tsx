@@ -293,7 +293,7 @@ export default function Profile() {
             }`}
         >
           <UserRound className="h-3.5 w-3.5" />
-          Profile & Identity
+          Profile
           {activeTab === "profile" && (
             <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-brand" />
           )}
@@ -302,13 +302,13 @@ export default function Profile() {
         <button
           type="button"
           onClick={() => handleTabChange("preferences")}
-          className={`flex items-center gap-1 pb-2 text-[13px] font-medium transition-colors relative whitespace-nowrap ${activeTab === "preferences"
+          className={`flex items-center gap-1.5 pb-2 text-[13px] font-medium transition-colors relative whitespace-nowrap ${activeTab === "preferences"
             ? "text-white font-semibold"
             : "text-gray-400 hover:text-gray-200"
             }`}
         >
           <Sliders className="h-3.5 w-3.5" />
-          Outreach & AI Preferences
+          Writing Preferences
           {activeTab === "preferences" && (
             <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-brand" />
           )}
@@ -317,13 +317,13 @@ export default function Profile() {
         <button
           type="button"
           onClick={() => handleTabChange("security")}
-          className={`flex items-center gap-2 pb-2 text-[13px] font-medium transition-colors relative whitespace-nowrap ${activeTab === "security"
+          className={`flex items-center gap-1 pb-2 text-[13px] font-medium transition-colors relative whitespace-nowrap ${activeTab === "security"
             ? "text-white font-semibold"
             : "text-gray-400 hover:text-gray-200"
             }`}
         >
           <Shield className="h-3.5 w-3.5" />
-          Security & Access
+          Security
           {activeTab === "security" && (
             <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-brand" />
           )}
@@ -332,13 +332,13 @@ export default function Profile() {
         <button
           type="button"
           onClick={() => handleTabChange("billing")}
-          className={`flex items-center gap-2 pb-2 text-[13px] font-medium transition-colors relative whitespace-nowrap ${activeTab === "billing"
+          className={`flex items-center gap-1.5 pb-2 text-[13px] font-medium transition-colors relative whitespace-nowrap ${activeTab === "billing"
             ? "text-white font-semibold"
             : "text-gray-400 hover:text-gray-200"
             }`}
         >
           <CreditCard className="h-3.5 w-3.5" />
-          Subscription & Quota
+          Plan & Billing
           {activeTab === "billing" && (
             <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-brand" />
           )}
@@ -426,7 +426,7 @@ export default function Profile() {
             <div className="grid grid-cols-2 divide-x divide-white/5 sm:grid-cols-4 bg-surface-900">
               <div className="p-4 px-5">
                 <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">
-                  Auth Provider
+                  Sign-in Method
                 </p>
                 <div className="mt-1 flex items-center gap-1.5">
                   {isGoogle ? <GoogleIcon className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5 text-gray-400" />}
@@ -435,7 +435,7 @@ export default function Profile() {
               </div>
               <div className="p-4 px-5">
                 <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">
-                  Billing Standing
+                  Plan Status
                 </p>
                 <p className="mt-1 text-xs sm:text-sm font-medium text-white">
                   {user?.isPaidUser ? "Active Pro Member" : "Free Starter Tier"}
@@ -451,7 +451,7 @@ export default function Profile() {
               </div>
               <div className="p-4 px-5">
                 <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">
-                  Quota Reset
+                  Usage Resets
                 </p>
                 <p className="mt-1 text-xs sm:text-sm font-medium text-white truncate">
                   {resetLabel}
@@ -513,15 +513,15 @@ export default function Profile() {
             <article className="min-w-0 overflow-hidden rounded-lg border border-white/10 bg-surface-900">
               <div className="flex items-center justify-between border-b border-white/10 px-5 py-3.5 bg-surface-950">
                 <h2 className="text-sm sm:text-[15px] font-semibold text-white">
-                  System Credentials
+                  Account Details
                 </h2>
               </div>
 
               <div className="divide-y divide-white/5">
                 <div className="flex min-w-0 items-center justify-between gap-4 px-5 py-3 hover:bg-white/5 transition-colors">
                   <div className="min-w-0">
-                    <p className="truncate text-xs sm:text-sm font-medium text-white">Internal Account ID</p>
-                    <p className="truncate text-xs text-gray-400">Unique MongoDB identifier</p>
+                    <p className="truncate text-xs sm:text-sm font-medium text-white">Account ID</p>
+                    <p className="truncate text-xs text-gray-400">Your unique account identifier</p>
                   </div>
                   <span className="min-w-0 truncate text-xs sm:text-sm text-gray-300 font-mono">
                     {user?._id || "—"}
@@ -530,8 +530,8 @@ export default function Profile() {
 
                 <div className="flex min-w-0 items-center justify-between gap-4 px-5 py-3 hover:bg-white/5 transition-colors">
                   <div className="min-w-0">
-                    <p className="truncate text-xs sm:text-sm font-medium text-white">Sign-in Provider</p>
-                    <p className="truncate text-xs text-gray-400">Identity gateway</p>
+                    <p className="truncate text-xs sm:text-sm font-medium text-white">Login Method</p>
+                    <p className="truncate text-xs text-gray-400">How you sign in</p>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
                     {isGoogle ? <GoogleIcon className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5 text-gray-400" />}
@@ -541,8 +541,8 @@ export default function Profile() {
 
                 <div className="flex min-w-0 items-center justify-between gap-4 px-5 py-3 hover:bg-white/5 transition-colors">
                   <div className="min-w-0">
-                    <p className="truncate text-xs sm:text-sm font-medium text-white">Workspace Role</p>
-                    <p className="truncate text-xs text-gray-400">Permissions tier</p>
+                    <p className="truncate text-xs sm:text-sm font-medium text-white">Your Role</p>
+                    <p className="truncate text-xs text-gray-400">Access level</p>
                   </div>
                   <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium bg-white/10 text-white ring-1 ring-inset ring-white/20 font-sans">
                     Workspace Owner
@@ -562,8 +562,8 @@ export default function Profile() {
                 {user?.activeWorkspaceId && (
                   <div className="flex min-w-0 items-center justify-between gap-4 px-5 py-3 hover:bg-white/5 transition-colors">
                     <div className="min-w-0">
-                      <p className="truncate text-xs sm:text-sm font-medium text-white">Workspace UUID</p>
-                      <p className="truncate text-xs text-gray-400">Active organization</p>
+                      <p className="truncate text-xs sm:text-sm font-medium text-white">Workspace ID</p>
+                      <p className="truncate text-xs text-gray-400">Active workspace</p>
                     </div>
                     <span className="min-w-0 truncate text-xs sm:text-sm text-gray-400 font-mono">
                       {user.activeWorkspaceId}
@@ -584,7 +584,7 @@ export default function Profile() {
               {/* Appearance & Interface Theme */}
               <div>
                 <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-2 ml-1">
-                  Appearance & Theme (Dashboard Workspace)
+                  Interface Theme
                 </label>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <button
@@ -663,15 +663,15 @@ export default function Profile() {
               {/* Outreach Safeguards & Behavior Toggles */}
               <div className="space-y-3 pt-4 border-t border-white/5">
                 <h3 className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">
-                  Outreach Automation Safeguards
+                  Sending Safeguards
                 </h3>
 
                 <div className="divide-y divide-white/5 rounded-lg border border-white/10 bg-surface-950">
                   <div className="flex items-center justify-between p-4">
                     <div>
-                      <p className="text-[14px] font-medium text-white">Stop Sequence on Reply</p>
+                      <p className="text-[14px] font-medium text-white">Stop Campaign on Reply</p>
                       <p className="text-[11px] text-gray-400">
-                        Automatically cancel subsequent sequence steps once a recipient responds.
+                        Automatically pause campaign steps when a contact replies.
                       </p>
                     </div>
                     <input
@@ -686,9 +686,9 @@ export default function Profile() {
 
                   <div className="flex items-center justify-between p-4">
                     <div>
-                      <p className="text-[14px] font-medium text-white">Deliverability Verification Warning</p>
+                      <p className="text-[14px] font-medium text-white">Email Quality Check Warning</p>
                       <p className="text-[11px] text-gray-400">
-                        Warn when queueing emails to leads with unverified MX or deliverability records.
+                        Show a warning before sending to contacts with unverified email addresses.
                       </p>
                     </div>
                     <input
@@ -703,9 +703,9 @@ export default function Profile() {
 
                   <div className="flex items-center justify-between p-4">
                     <div>
-                      <p className="text-[14px] font-medium text-white">Open & Reply Engagement Tracking</p>
+                      <p className="text-[14px] font-medium text-white">Track Email Opens & Replies</p>
                       <p className="text-[11px] text-gray-400">
-                        Inject lightweight tracking headers to calculate sequence reply rates.
+                        Track when recipients open your emails and calculate reply rates.
                       </p>
                     </div>
                     <input
@@ -728,7 +728,7 @@ export default function Profile() {
                   className="h-9 px-3 text-xs sm:text-[13px] font-semibold rounded-md bg-brand text-white hover:bg-brand-400 transition shadow-none"
                 >
                   <Save className="h-3.5 w-3.5" />
-                  Save Outreach Preferences
+                  Save Preferences
                 </Button>
               </div>
             </div>
@@ -744,7 +744,7 @@ export default function Profile() {
             <article className="min-w-0 overflow-hidden rounded-lg border border-white/10 bg-surface-900">
               <div className="flex items-center justify-between border-b border-white/10 px-5 py-3 bg-surface-950">
                 <h2 className="text-sm sm:text-[14px] font-semibold text-white">
-                  Authentication & Login Provider
+                  Sign-in Method
                 </h2>
               </div>
 
@@ -757,26 +757,26 @@ export default function Profile() {
                     <p className="text-sm font-semibold text-white">{authLabel}</p>
                     <p className="text-xs text-gray-400 truncate">
                       {isGoogle
-                        ? "Google OAuth 2.0 with token verification"
-                        : "Encrypted password credentials with bcrypt"}
+                        ? "Signed in securely with your Google account"
+                        : "Protected with encrypted password storage"}
                     </p>
                   </div>
                 </div>
 
                 <div className="space-y-2 pt-1 px-2">
                   <div className="flex items-center justify-between text-xs py-1.5 border-b border-white/5">
-                    <span className="text-gray-400">Session Security</span>
+                    <span className="text-gray-400">Session Status</span>
                     <span className="text-emerald-400 font-medium flex items-center gap-1">
-                      <CheckCircle2 className="h-3 w-3" /> Signed in & Valid
+                      <CheckCircle2 className="h-3 w-3" /> Signed in & Active
                     </span>
                   </div>
                   <div className="flex items-center justify-between text-xs py-1.5 border-b border-white/5">
-                    <span className="text-gray-400">JWT Token Expiry</span>
-                    <span className="text-gray-300 font-mono">Rolling session</span>
+                    <span className="text-gray-400">Session Renewal</span>
+                    <span className="text-gray-300 font-mono">Automatic</span>
                   </div>
                   <div className="flex items-center justify-between text-xs py-1.5">
                     <span className="text-gray-400">Two-Factor Authentication</span>
-                    <span className="text-gray-400">Managed via OAuth / Email</span>
+                    <span className="text-gray-400">Managed via Google / Email</span>
                   </div>
                 </div>
               </div>
@@ -786,7 +786,7 @@ export default function Profile() {
             <article className="min-w-0 overflow-hidden rounded-lg border border-white/10 bg-surface-900">
               <div className="flex items-center justify-between border-b border-white/10 px-5 py-3 bg-surface-950">
                 <h2 className="text-sm sm:text-[14px] font-semibold text-white">
-                  Active Web Session
+                  Current Browser Session
                 </h2>
               </div>
 
@@ -797,26 +797,26 @@ export default function Profile() {
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <p className="text-sm font-semibold text-white">Current Browser Session</p>
+                      <p className="text-sm font-semibold text-white">Current Browser</p>
                       <span className="inline-flex items-center rounded-full px-2 py-0.2 text-[10px] font-medium bg-emerald-500/10 text-emerald-300 ring-1 ring-inset ring-emerald-500/20">
                         This Device
                       </span>
                     </div>
                     <p className="text-xs text-gray-400 mt-1">
-                      Active on ColdMailerAI Web Client
+                      Signed in to ColdMailerAI
                     </p>
                   </div>
                 </div>
 
                 <div className="space-y-2 px-2 pt-2">
                   <div className="flex items-center justify-between text-xs py-1.5 border-b border-white/5">
-                    <span className="text-gray-400">IP Protection</span>
-                    <span className="text-gray-300 font-mono">TLS 1.3 Encrypted</span>
+                    <span className="text-gray-400">Connection Security</span>
+                    <span className="text-gray-300 font-mono">Encrypted (HTTPS / TLS)</span>
                   </div>
                   <div className="flex items-center justify-between text-xs py-1.5">
-                    <span className="text-gray-400">Sign-in Timestamp</span>
+                    <span className="text-gray-400">Last Activity</span>
                     <span className="text-gray-300 font-mono">
-                      {user?.updatedAt ? formatDate(user.updatedAt) : "Current active session"}
+                      {user?.updatedAt ? formatDate(user.updatedAt) : "Active now"}
                     </span>
                   </div>
                 </div>
@@ -830,16 +830,16 @@ export default function Profile() {
               <div className="flex items-center gap-2">
                 <AlertTriangle className="h-4 w-4 text-red-400" />
                 <h2 className="text-sm sm:text-[14px] font-semibold text-red-300">
-                  Session & Account Termination
+                  Sign Out
                 </h2>
               </div>
             </div>
 
             <div className="p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div>
-                <p className="text-sm font-medium text-white">Log Out of All Active Sessions</p>
+                <p className="text-sm font-medium text-white">End Active Session</p>
                 <p className="text-xs text-gray-400 mt-0.5">
-                  Terminates your current access token and clears your stored authorization session.
+                  Signs you out of this browser and clears your current session.
                 </p>
               </div>
               <Button
@@ -848,7 +848,7 @@ export default function Profile() {
                 className="h-8 px-3 text-xs sm:text-[13px] font-semibold rounded-md border border-red-500/30 bg-red-500/10 text-red-300 hover:bg-red-500/20 transition shadow-none shrink-0"
               >
                 <LogOut className="h-3.5 w-3.5" />
-                End Session
+                Sign Out
               </Button>
             </div>
           </article>
@@ -885,7 +885,7 @@ export default function Profile() {
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <p className="text-[10px] font-semibold text-gray-400 uppercase tracking-wider">
-                    Generation Allowance
+                    Monthly Email Allowance
                   </p>
                   <p className="mt-0.5 text-sm sm:text-[14px] font-semibold text-white">
                     {usageLoading
@@ -922,26 +922,26 @@ export default function Profile() {
               <div className="grid gap-3 pt-2 sm:grid-cols-3 border-t border-white/5">
                 <div className="rounded-md border border-white/5 bg-white/[0.02] p-3">
                   <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">
-                    Batch Engine
+                    Bulk Generation
                   </p>
                   <p className="mt-1 text-[11px] sm:text-xs text-gray-300">
-                    High-volume multi-lead AI generation
+                    Create tailored AI emails for multiple contacts at once
                   </p>
                 </div>
                 <div className="rounded-md border border-white/5 bg-white/[0.02] p-3">
                   <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">
-                    Deliverability Check
+                    Email Verification
                   </p>
                   <p className="mt-1 text-[11px] sm:text-xs text-gray-300">
-                    Zero-bounce MX & deliverability verification
+                    Check email addresses before sending to reduce bounces
                   </p>
                 </div>
                 <div className="rounded-md border border-white/5 bg-white/[0.02] p-3">
                   <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">
-                    Sequence Automations
+                    Automated Campaigns
                   </p>
                   <p className="mt-1 text-[11px] sm:text-xs text-gray-300">
-                    Branching cadences that stop on reply
+                    Follow-up campaigns that pause when someone replies
                   </p>
                 </div>
               </div>
@@ -954,14 +954,14 @@ export default function Profile() {
             <article className="min-w-0 overflow-hidden rounded-lg border border-white/10 bg-surface-900">
               <div className="flex items-center justify-between border-b border-white/10 px-5 py-3.5 bg-surface-950">
                 <h2 className="text-sm sm:text-[14px] font-semibold text-white">
-                  Subscription Standing
+                  Plan Details
                 </h2>
                 <button
                   type="button"
                   onClick={openUpgradeModal}
                   className="text-xs sm:text-[13px] font-medium text-brand-300 hover:text-white cursor-pointer"
                 >
-                  Manage tiers
+                  Compare plans
                 </button>
               </div>
 
@@ -969,7 +969,7 @@ export default function Profile() {
                 <div className="flex min-w-0 items-center justify-between gap-4 px-5 py-3 hover:bg-white/5 transition-colors">
                   <div className="min-w-0">
                     <p className="truncate text-xs sm:text-[13px] font-medium text-white">Active Plan</p>
-                    <p className="truncate text-[11px] sm:text-xs text-gray-400">Current tier capabilities</p>
+                    <p className="truncate text-[11px] sm:text-xs text-gray-400">Your current plan</p>
                   </div>
                   <span className="min-w-0 truncate text-xs sm:text-[13px] text-white font-semibold">
                     {user?.planName || paymentHistory?.currentPlan || "Free Plan"}
@@ -978,8 +978,8 @@ export default function Profile() {
 
                 <div className="flex min-w-0 items-center justify-between gap-4 px-5 py-3 hover:bg-white/5 transition-colors">
                   <div className="min-w-0">
-                    <p className="truncate text-xs sm:text-[13px] font-medium text-white">Billing Standing</p>
-                    <p className="truncate text-[11px] sm:text-xs text-gray-400">Payment processor state</p>
+                    <p className="truncate text-xs sm:text-[13px] font-medium text-white">Plan Status</p>
+                    <p className="truncate text-[11px] sm:text-xs text-gray-400">Subscription status</p>
                   </div>
                   <span
                     className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium ${user?.isPaidUser
@@ -993,8 +993,8 @@ export default function Profile() {
 
                 <div className="flex min-w-0 items-center justify-between gap-4 px-5 py-3 hover:bg-white/5 transition-colors">
                   <div className="min-w-0">
-                    <p className="truncate text-xs sm:text-[13px] font-medium text-white">Plan Activated</p>
-                    <p className="truncate text-[11px] sm:text-xs text-gray-400">Last activation marker</p>
+                    <p className="truncate text-xs sm:text-[13px] font-medium text-white">Activated On</p>
+                    <p className="truncate text-[11px] sm:text-xs text-gray-400">Last plan start date</p>
                   </div>
                   <span className="min-w-0 truncate text-xs sm:text-[13px] text-gray-400 font-mono">
                     {formatDate(user?.planActivatedAt)}
@@ -1004,7 +1004,7 @@ export default function Profile() {
                 <div className="flex min-w-0 items-center justify-between gap-4 px-5 py-3 hover:bg-white/5 transition-colors">
                   <div className="min-w-0">
                     <p className="truncate text-xs sm:text-[13px] font-medium text-white">Expiration / Renewal</p>
-                    <p className="truncate text-[11px] sm:text-xs text-gray-400">Next billing cycle</p>
+                    <p className="truncate text-[11px] sm:text-xs text-gray-400">Next billing date</p>
                   </div>
                   <span className="min-w-0 truncate text-xs sm:text-[13px] text-gray-400 font-mono">
                     {user?.isPaidUser
@@ -1019,7 +1019,7 @@ export default function Profile() {
             <article className="min-w-0 overflow-hidden rounded-lg border border-white/10 bg-surface-900">
               <div className="flex items-center justify-between border-b border-white/10 px-5 py-3.5 bg-surface-950">
                 <h2 className="text-sm sm:text-[14px] font-semibold text-white">
-                  Payment History & Gateway Records
+                  Payment Receipts
                 </h2>
                 <span className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">
                   Receipts
@@ -1031,8 +1031,8 @@ export default function Profile() {
                   <>
                     <div className="flex min-w-0 items-center justify-between gap-4 px-5 py-3 hover:bg-white/5 transition-colors">
                       <div className="min-w-0">
-                        <p className="truncate text-xs sm:text-[13px] font-medium text-white">Razorpay Payment ID</p>
-                        <p className="truncate text-[11px] sm:text-xs text-gray-400">Gateway reference</p>
+                        <p className="truncate text-xs sm:text-[13px] font-medium text-white">Payment ID</p>
+                        <p className="truncate text-[11px] sm:text-xs text-gray-400">Transaction reference</p>
                       </div>
                       <span className="min-w-0 truncate text-xs sm:text-[13px] text-gray-300 font-mono">
                         {effectivePaymentInfo.razorpay_payment_id}
@@ -1042,8 +1042,8 @@ export default function Profile() {
                     {effectivePaymentInfo.razorpay_order_id && (
                       <div className="flex min-w-0 items-center justify-between gap-4 px-5 py-3 hover:bg-white/5 transition-colors">
                         <div className="min-w-0">
-                          <p className="truncate text-xs sm:text-[13px] font-medium text-white">Razorpay Order ID</p>
-                          <p className="truncate text-[11px] sm:text-xs text-gray-400">Transaction invoice record</p>
+                          <p className="truncate text-xs sm:text-[13px] font-medium text-white">Order ID</p>
+                          <p className="truncate text-[11px] sm:text-xs text-gray-400">Invoice reference</p>
                         </div>
                         <span className="min-w-0 truncate text-xs sm:text-[13px] text-gray-400 font-mono">
                           {effectivePaymentInfo.razorpay_order_id}

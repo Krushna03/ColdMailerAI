@@ -270,14 +270,14 @@ export default function InboxReplies() {
     <div className="min-w-0 max-w-full space-y-4 font-sans">
       <Seo
         title="Inbox & Replies | ColdMailerAI"
-        description="Monitor inbound prospect replies, AI classification, and sequence cadence automation."
+        description="Track contact replies, view AI-detected intent, and pause campaigns automatically."
       />
 
       {/* Top Header Bar */}
       <section className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-white/10 pb-4">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-white sm:text-2xl flex items-center gap-2.5">
-            <span>Inbound Replies</span>
+            <span>Inbox & Replies</span>
             {Boolean(stats?.unreadCount) && (
               <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium bg-brand text-white font-mono tabular-nums">
                 {stats?.unreadCount} new
@@ -285,7 +285,7 @@ export default function InboxReplies() {
             )}
           </h1>
           <p className="mt-1 max-w-xl text-sm text-gray-400">
-            Review prospect replies, track intent analytics, and execute AI-assisted follow-ups.
+            See who replied, understand their intent, and draft AI-assisted follow-ups.
           </p>
         </div>
 
@@ -319,7 +319,7 @@ export default function InboxReplies() {
                 syncRepliesMutation.isPending ? "animate-spin" : ""
               }`}
             />
-            {syncRepliesMutation.isPending ? "Syncing..." : "Sync Mailbox"}
+            {syncRepliesMutation.isPending ? "Syncing..." : "Sync Replies"}
           </Button>
 
           <Button
@@ -328,7 +328,7 @@ export default function InboxReplies() {
             onClick={() => setSimulateModalOpen(true)}
             className="h-8 px-3.5 text-xs sm:text-[13px] font-semibold rounded-md bg-brand text-white hover:bg-brand-400 transition shadow-none"
           >
-            Simulate Reply
+            Test Incoming Reply
           </Button>
         </div>
       </section>
@@ -348,7 +348,7 @@ export default function InboxReplies() {
             size="sm"
             className="bg-amber-500 hover:bg-amber-600 text-white font-medium h-7 text-xs shrink-0 rounded-md shadow-none"
           >
-            <Link to="/dashboard/mailboxes">Reconnect Mailbox</Link>
+            <Link to="/dashboard/mailboxes">Reconnect Account</Link>
           </Button>
         </div>
       )}
@@ -451,7 +451,7 @@ export default function InboxReplies() {
         <div className="lg:col-span-4 rounded-lg border border-white/10 bg-surface-900 flex flex-col overflow-hidden shadow-none h-full min-h-0">
           <div className="p-3.5 border-b border-white/10 flex items-center justify-between bg-surface-950 shrink-0">
             <span className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">
-              Inbound Queue ({inboundEmails.length})
+              Reply Queue ({inboundEmails.length})
             </span>
             {isEmailsFetching && <Loader2 className="h-3.5 w-3.5 animate-spin text-brand" />}
           </div>
@@ -476,7 +476,7 @@ export default function InboxReplies() {
                 <Inbox className="h-8 w-8 text-gray-400 mx-auto mb-2" />
                 <p className="text-xs font-semibold text-white">No replies found</p>
                 <p className="text-[11px] text-gray-400 mt-1 max-w-xs mx-auto text-pretty">
-                  Prospect replies will automatically appear here with AI intent classification and suggested actions.
+                  Prospect replies will appear here automatically with AI intent detection and suggested next steps.
                 </p>
                 <Button
                   size="sm"
@@ -484,7 +484,7 @@ export default function InboxReplies() {
                   onClick={() => setSimulateModalOpen(true)}
                   className="mt-4 h-8 px-3 text-xs font-medium border border-white/15 bg-surface-900 text-white hover:bg-white/5 shadow-none transition-colors"
                 >
-                  Simulate Prospect Reply
+                  Test Incoming Reply
                 </Button>
               </div>
             ) : (
@@ -624,7 +624,7 @@ export default function InboxReplies() {
                     size="sm"
                     onClick={() => reclassifyMutation.mutate(activeEmail._id)}
                     disabled={reclassifyMutation.isPending}
-                    title="Re-run AI intent classifier"
+                    title="Re-run AI intent detection"
                     className="h-7 px-2 text-[11px] font-medium rounded-md border border-white/15 bg-surface-900/60 text-white hover:bg-white/5 transition-colors shadow-none inline-flex items-center gap-1.5"
                   >
                     <RefreshCw
@@ -644,7 +644,7 @@ export default function InboxReplies() {
                     >
                       <Link to={`/dashboard/leads/${activeEmail.leadId._id}`}>
                         <User className="h-3 w-3 text-gray-400" />
-                        CRM Profile
+                        Contact Profile
                       </Link>
                     </Button>
                   )}
@@ -658,7 +658,7 @@ export default function InboxReplies() {
                     >
                       <Link to={`/dashboard/sequences/${activeEmail.sequenceId._id}`}>
                         <ExternalLink className="h-2.5 w-2.5 text-gray-400" />
-                        Sequence
+                        Campaign
                       </Link>
                     </Button>
                   )}
@@ -809,9 +809,9 @@ export default function InboxReplies() {
           ) : (
             <div className="h-full rounded-lg border border-dashed border-white/15 bg-surface-900 p-8 text-center text-gray-400 flex flex-col items-center justify-center min-h-[460px]">
               <Mail className="h-8 w-8 text-gray-400 mb-2" />
-              <p className="text-xs sm:text-[13px] font-semibold text-white">Select a reply from the queue</p>
+              <p className="text-xs sm:text-[13px] font-semibold text-white">Select a reply from the list</p>
               <p className="text-[11px] text-gray-400 mt-1 max-w-xs text-pretty">
-                View prospect message history, AI intent classification, and compose context-aware responses.
+                Read message history, view AI-detected intent, and write tailored responses.
               </p>
             </div>
           )}
@@ -824,21 +824,21 @@ export default function InboxReplies() {
           <form onSubmit={handleSimulateSubmit} className="space-y-4">
             <DialogHeader>
               <DialogTitle className="text-base sm:text-lg font-semibold text-white flex items-center gap-2 text-balance">
-                Simulate Inbound Lead Reply
+                Test Incoming Reply
               </DialogTitle>
               <DialogDescription className="text-xs text-gray-400 text-pretty">
-                Simulates an incoming prospect reply to test automated sequence pausing, cancellation of follow-up jobs, and AI reply classification.
+                Simulates a contact replying so you can test automatic campaign pausing and AI reply detection.
               </DialogDescription>
             </DialogHeader>
 
             <div className="space-y-3 pt-2">
               <div>
                 <label className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider block mb-1">
-                  Target CRM Lead
+                  Select Contact
                 </label>
                 <Select value={simLeadId} onValueChange={setSimLeadId}>
                   <SelectTrigger className="bg-surface-900 border-white/15 text-xs text-white h-9 rounded-md">
-                    <SelectValue placeholder="Select a lead to reply as..." />
+                    <SelectValue placeholder="Choose a contact to test reply..." />
                   </SelectTrigger>
                   <SelectContent className="bg-surface-950 border-white/15 text-white max-h-56">
                     {leads.map((l: any) => {
@@ -868,13 +868,13 @@ export default function InboxReplies() {
 
               <div>
                 <label className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider block mb-1">
-                  Inbound Reply Message Body
+                  Reply Message
                 </label>
                 <Textarea
                   rows={3}
                   value={simBody}
                   onChange={(e) => setSimBody(e.target.value)}
-                  placeholder="Type simulated prospect email..."
+                  placeholder="Type a sample contact reply..."
                   className="bg-surface-900 border-white/15 md:text-[13px] text-white rounded-md resize-none"
                 />
               </div>
@@ -960,7 +960,7 @@ export default function InboxReplies() {
                 disabled={simulateMutation.isPending || !simLeadId}
                 className="h-8 px-4 text-xs bg-brand text-white hover:bg-brand-400 font-semibold rounded-md shadow-none"
               >
-                {simulateMutation.isPending ? "Processing..." : "Ingest & Classify Reply"}
+                {simulateMutation.isPending ? "Analyzing..." : "Run Reply Test"}
               </Button>
             </DialogFooter>
           </form>
