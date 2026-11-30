@@ -116,12 +116,12 @@ export default function Leads() {
         setProgressOpen(false);
       }
       toast({
-        title: "Batch job deleted",
-        description: "The batch processing job has been cancelled and deleted.",
+        title: "Bulk email run deleted",
+        description: "The bulk email run has been cancelled and removed.",
       });
     } catch (err: any) {
       toast({
-        title: "Could not delete batch job",
+        title: "Could not delete run",
         description: err?.response?.data?.message || err.message || "Please try again.",
         variant: "destructive",
       });
@@ -147,10 +147,10 @@ export default function Leads() {
   useEffect(() => {
     if (!isError) return;
     toast({
-      title: "Error loading leads",
+      title: "Error loading contacts",
       description:
         (error as any)?.response?.data?.message ||
-        "Could not load leads. Please try again.",
+        "Could not load contacts. Please try again.",
       variant: "destructive",
     });
   }, [isError, error, toast]);
@@ -175,11 +175,11 @@ export default function Leads() {
   const handleCreateLead = async (leadData: Partial<Lead>) => {
     try {
       await createLead.mutateAsync(leadData);
-      toast({ title: "Lead added", description: "Lead saved successfully." });
+      toast({ title: "Contact added", description: "Contact saved successfully." });
       setAddOpen(false);
     } catch (err: any) {
       toast({
-        title: "Could not add lead",
+        title: "Could not add contact",
         description:
           err?.response?.data?.message || err.message || "Please try again.",
         variant: "destructive",
@@ -215,8 +215,8 @@ export default function Leads() {
         if (res?.job?._id) {
           setActiveImportJobId(res.job._id);
           toast({
-            title: "Verification import started",
-            description: `Queued ${parsedLeads.length} leads for deliverability verification & import.`,
+            title: "Import & verification started",
+            description: `Queued ${parsedLeads.length} contacts for email verification & import.`,
           });
           return { isAsyncJob: true, jobId: res.job._id };
         }
@@ -240,13 +240,13 @@ export default function Leads() {
           next.delete(leadId);
           return next;
         });
-        toast({ title: "Lead deleted" });
+        toast({ title: "Contact deleted" });
       },
       onError: (err: any) => {
         toast({
           title: "Delete failed",
           description:
-            err?.response?.data?.message || "Could not delete that lead.",
+            err?.response?.data?.message || "Could not delete that contact.",
           variant: "destructive",
         });
       },
@@ -261,10 +261,10 @@ export default function Leads() {
       onSuccess: (data: any) => {
         setSelectedLeadIds(new Set());
         toast({
-          title: "Leads deleted",
+          title: "Contacts deleted",
           description:
             data?.message ||
-            `${data?.deletedCount ?? leadIds.length} lead(s) removed.`,
+            `${data?.deletedCount ?? leadIds.length} contact(s) removed.`,
         });
       },
       onError: (err: any) => {
@@ -273,7 +273,7 @@ export default function Leads() {
           description:
             err?.response?.data?.message ||
             err.message ||
-            "Could not delete selected leads.",
+            "Could not delete selected contacts.",
           variant: "destructive",
         });
       },
@@ -325,12 +325,12 @@ export default function Leads() {
 
   return (
     <div className="space-y-4 font-sans">
-      <Seo title="Leads" path="/dashboard/leads" noIndex />
+      <Seo title="Contacts" path="/dashboard/leads" noIndex />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-white/10 pb-2 -mt-[2px]">
         <div>
-          <h1 className="text-xl font-semibold text-white tracking-tight sm:text-2xl">Leads</h1>
+          <h1 className="text-xl font-semibold text-white tracking-tight sm:text-2xl">Contacts</h1>
           <p className="mt-1 max-w-xl text-sm text-gray-400">
-            Manage lead contacts, filter category & status, and launch tailored cold email batches.
+            Manage your contact list, filter by group & status, and send tailored email campaigns.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
@@ -340,11 +340,11 @@ export default function Leads() {
                 type="button"
                 disabled={generateBatch.isPending || isJobActive}
                 onClick={() => setGenerateOpen(true)}
-                title={isJobActive ? "A batch job is currently in progress. Please wait for it to complete." : ""}
+                title={isJobActive ? "An email generation job is currently running. Please wait for it to complete." : ""}
                 className="bg-brand text-white hover:bg-brand-400 text-xs sm:text-[13px] px-3 h-9 rounded-md shadow-none flex items-center gap-1.5 font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isJobActive
-                  ? "Batch in progress..."
+                  ? "Generating emails..."
                   : `Generate emails (${selectedLeadIds.size})`}
               </Button>
               <Button
@@ -352,13 +352,13 @@ export default function Leads() {
                 onClick={() => setEnrollModalOpen(true)}
                 className="bg-brand text-white hover:bg-brand-400 text-xs sm:text-[13px] px-3 h-9 rounded-md shadow-none flex items-center gap-1.5 font-semibold"
               >
-                Enroll in Sequence ({selectedLeadIds.size})
+                Add to Campaign ({selectedLeadIds.size})
               </Button>
               <Button
                 type="button"
                 disabled={bulkDelete.isPending || deleteLead.isPending || isJobActive}
                 onClick={() => setConfirmBulkDeleteOpen(true)}
-                title={isJobActive ? "Cannot delete leads while a batch generation is active" : ""}
+                title={isJobActive ? "Cannot delete contacts while bulk generation is active" : ""}
                 className="border border-red-500/30 bg-red-500/10 text-red-300 hover:bg-red-500/20 text-xs sm:text-sm px-3 h-9 rounded-md disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5"
               >
                 {bulkDelete.isPending
@@ -374,7 +374,7 @@ export default function Leads() {
                 className="border border-white/15 bg-surface-900 text-white hover:bg-white/5 text-xs sm:text-[14px] px-3 h-8 rounded-md flex items-center gap-1.5"
               >
                 <Plus className="h-4 w-4" />
-                Add lead
+                Add contact
               </Button>
               <CsvUploadButton
                 onImport={handleBulkImport}
@@ -496,8 +496,8 @@ export default function Leads() {
 
       {selectedCategoryLabel && (
         <p className="text-sm text-gray-400">
-          Showing <span className="text-white">{selectedCategoryLabel}</span> leads.
-          Generate will use one purpose for this list.
+          Showing <span className="text-white">{selectedCategoryLabel}</span> contacts.
+          Bulk generation will use one goal for this list.
         </p>
       )}
 
@@ -525,12 +525,12 @@ export default function Leads() {
                 <div className="flex items-center gap-2 flex-wrap">
                   <h4 className="text-sm font-semibold text-white truncate">
                     {activeImportJob.status === "completed"
-                      ? "Lead import & deliverability check complete!"
+                      ? "Contact import & email check complete!"
                       : activeImportJob.status === "completed_with_errors"
                         ? "Import completed with some errors"
                         : activeImportJob.status === "failed"
-                          ? "Import job failed"
-                          : "Verifying email deliverability & importing..."}
+                          ? "Import failed"
+                          : "Verifying emails & importing contacts..."}
                   </h4>
                   <span className="text-xs font-mono font-medium text-emerald-400">
                     {activeImportJob.processedRows || 0}/{activeImportJob.totalRows || 0} ({Math.round(((activeImportJob.processedRows || 0) / (activeImportJob.totalRows || 1)) * 100)}%)
@@ -614,12 +614,12 @@ export default function Leads() {
                 <div className="flex items-center gap-2 flex-wrap">
                   <h4 className="text-sm font-semibold text-white truncate">
                     {activeJob.status === "completed"
-                      ? "Batch generation complete!"
+                      ? "Bulk emails generated!"
                       : activeJob.status === "completed_with_errors"
-                        ? "Batch completed with errors"
+                        ? "Completed with some errors"
                         : activeJob.status === "failed"
-                          ? "Batch generation failed"
-                          : "Generating outreach emails..."}
+                          ? "Bulk generation failed"
+                          : "Generating emails..."}
                   </h4>
                   <span className="text-xs font-mono font-medium text-brand">
                     {activeJob.processedLeads || 0}/{activeJob.totalLeads || 0} ({Math.round(((activeJob.processedLeads || 0) / (activeJob.totalLeads || 1)) * 100)}%)
@@ -628,7 +628,7 @@ export default function Leads() {
                 <p className="text-xs text-gray-400 mt-0.5 truncate">
                   {["completed", "completed_with_errors", "failed"].includes(activeJob.status)
                     ? `${(activeJob as any).successCount || activeJob.successfulCount || 0} succeeded, ${(activeJob as any).failureCount || activeJob.failedCount || 0} failed.`
-                    : "Gemini is crafting tailored messages for your selected leads."}
+                    : "AI is writing tailored emails for your selected contacts."}
                 </p>
               </div>
             </div>
@@ -781,9 +781,9 @@ export default function Leads() {
       <ConfirmDeleteDialog
         open={confirmBulkDeleteOpen}
         onOpenChange={setConfirmBulkDeleteOpen}
-        title="Are you sure you want to delete selected leads?"
-        description={`This will permanently remove ${selectedLeadIds.size} lead(s) and their email stats.`}
-        confirmText="Yes, Delete Leads"
+        title="Are you sure you want to delete selected contacts?"
+        description={`This will permanently remove ${selectedLeadIds.size} contact(s) and their email history.`}
+        confirmText="Yes, Delete Contacts"
         isDeleting={bulkDelete.isPending}
         onConfirm={async () => {
           await handleBulkDelete();
@@ -796,9 +796,9 @@ export default function Leads() {
         onOpenChange={(val: boolean) => {
           if (!val) setLeadToDeleteId(null);
         }}
-        title="Are you sure you want to delete this lead?"
-        description="This action will permanently delete the lead contact."
-        confirmText="Yes, Delete Lead"
+        title="Are you sure you want to delete this contact?"
+        description="This action will permanently delete the contact."
+        confirmText="Yes, Delete Contact"
         isDeleting={deleteLead.isPending}
         onConfirm={async () => {
           if (leadToDeleteId) {

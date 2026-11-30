@@ -115,17 +115,17 @@ export default function LeadDetail() {
   if (isError || !lead) {
     return (
       <div className="rounded-lg border border-dashed border-white/15 bg-surface-900 px-6 py-16 text-center">
-        <p className="text-xl font-semibold text-white">Lead not found</p>
+        <p className="text-xl font-semibold text-white">Contact not found</p>
         <p className="mt-2 text-sm text-gray-400">
           {(error as any)?.response?.data?.message ||
-            "This lead may have been deleted or you don’t have access."}
+            "This contact may have been deleted or you don’t have access."}
         </p>
         <Button
           type="button"
           className="mt-6 bg-brand text-white hover:bg-brand-400"
           onClick={() => navigate("/dashboard/leads")}
         >
-          Back to leads
+          Back to contacts
         </Button>
       </div>
     );
@@ -240,7 +240,7 @@ export default function LeadDetail() {
 
   return (
     <div className="space-y-4">
-      <Seo title={`${lead.name} · Lead`} path={`/dashboard/leads/${leadId}`} noIndex />
+      <Seo title={`${lead.name} · Contact`} path={`/dashboard/leads/${leadId}`} noIndex />
 
       <LeadDetailHeader
         lead={lead}
@@ -363,7 +363,7 @@ export default function LeadDetail() {
               Generate email for {lead.name}
             </DialogTitle>
             <DialogDescription className="text-xs text-gray-400">
-              Optional instructions are combined with this lead&apos;s profile.
+              Optional instructions are combined with this contact&apos;s details.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 px-6 pt-0 py-5">

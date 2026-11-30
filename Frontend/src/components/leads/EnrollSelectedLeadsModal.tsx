@@ -99,10 +99,10 @@ export default function EnrollSelectedLeadsModal({
           <div className="flex items-center gap-2.5">
             <div>
               <DialogTitle className="text-base sm:text-lg font-bold text-white">
-                Enroll {selectedLeadIds.length} Prospects into Cadence
+                Add {selectedLeadIds.length} Contacts to Campaign
               </DialogTitle>
               <DialogDescription className="text-xs text-gray-400 mt-0.5">
-                Targeted leads will automatically progress through multi-step outreach follow-ups.
+                Selected contacts will automatically receive emails from this campaign.
               </DialogDescription>
             </div>
           </div>
@@ -112,14 +112,14 @@ export default function EnrollSelectedLeadsModal({
           {/* Target Sequence Selection */}
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-gray-300 flex items-center justify-between">
-              <span>Target Sequence Cadence *</span>
+              <span>Choose Campaign *</span>
               {activeSequences.length === 0 && !sequencesLoading && (
                 <Link
                   to="/dashboard/sequences"
                   onClick={() => onOpenChange(false)}
                   className="text-brand-400 hover:text-brand-300 text-[11px]"
                 >
-                  + Create a sequence
+                  + Create a campaign
                 </Link>
               )}
             </label>
@@ -127,11 +127,11 @@ export default function EnrollSelectedLeadsModal({
             {sequencesLoading ? (
               <div className="flex items-center gap-2 h-9 px-3 rounded-lg border border-white/10 bg-surface-950 text-xs text-gray-400">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                <span>Loading active sequences...</span>
+                <span>Loading active campaigns...</span>
               </div>
             ) : activeSequences.length === 0 ? (
               <div className="rounded-xl border border-dashed border-amber-500/30 bg-amber-500/5 p-4 text-xs text-amber-200">
-                You do not have any active sequences. Please go to Sequences and create or activate a sequence first.
+                You do not have any active campaigns. Go to Campaigns and create or activate one first.
               </div>
             ) : (
               <Select
@@ -139,7 +139,7 @@ export default function EnrollSelectedLeadsModal({
                 onValueChange={setSelectedSequenceId}
               >
                 <SelectTrigger className="bg-surface-950 border-white/10 text-xs text-white h-9 rounded-lg focus:ring-brand">
-                  <SelectValue placeholder="Choose an active sequence..." />
+                  <SelectValue placeholder="Choose an active campaign..." />
                 </SelectTrigger>
                 <SelectContent className="bg-surface-950 border-white/15 text-white max-h-56">
                   {activeSequences.map((seq) => (
@@ -153,7 +153,7 @@ export default function EnrollSelectedLeadsModal({
 
             {selectedSequence && (
               <p className="text-[11px] text-gray-400">
-                Cadence contains {selectedSequence.stepsCount} steps. Stop-on-reply and auto-meeting pauses are enabled.
+                This campaign has {selectedSequence.stepsCount} steps and automatically pauses if a contact replies or books a meeting.
               </p>
             )}
           </div>
@@ -161,14 +161,14 @@ export default function EnrollSelectedLeadsModal({
           {/* Sending Mailbox Selection */}
           <div className="space-y-1.5">
             <label className="text-xs font-semibold text-gray-300 flex items-center justify-between">
-              <span>Dispatch Mailbox</span>
+              <span>Sending Account</span>
               {mailboxes.length === 0 && !mailboxesLoading && (
                 <Link
                   to="/dashboard/mailboxes"
                   onClick={() => onOpenChange(false)}
                   className="text-brand-400 hover:text-brand-300 text-[11px]"
                 >
-                  + Connect mailbox
+                  + Connect account
                 </Link>
               )}
             </label>
@@ -178,11 +178,11 @@ export default function EnrollSelectedLeadsModal({
               onValueChange={setSelectedMailboxId}
             >
               <SelectTrigger className="bg-surface-950 border-white/10 text-xs text-white h-9 rounded-lg focus:ring-brand">
-                <SelectValue placeholder="Sequence Default / Auto Mailbox" />
+                <SelectValue placeholder="Campaign Default / Auto Account" />
               </SelectTrigger>
               <SelectContent className="bg-surface-950 border-white/15 text-white max-h-56">
                 <SelectItem value="auto" className="text-xs">
-                  Sequence Default / Auto Mailbox
+                  Campaign Default / Auto Account
                 </SelectItem>
                 {mailboxes.map((mb) => (
                   <SelectItem key={mb._id} value={mb._id} className="text-xs">
@@ -196,8 +196,8 @@ export default function EnrollSelectedLeadsModal({
           {/* Leads Preview Banner */}
           <div className="rounded-xl border border-white/10 bg-surface-950/60 p-3.5 space-y-2">
             <div className="flex items-center justify-between text-xs text-gray-400">
-              <span className="font-semibold text-gray-300">Selected Prospects:</span>
-              <span className="font-mono text-brand-400 font-bold">{selectedLeadIds.length} leads</span>
+              <span className="font-semibold text-gray-300">Selected Contacts:</span>
+              <span className="font-mono text-brand-400 font-bold">{selectedLeadIds.length} contacts</span>
             </div>
 
             <div className="flex flex-wrap gap-1.5">
@@ -241,12 +241,12 @@ export default function EnrollSelectedLeadsModal({
             {enrollMutation.isPending ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Enrolling Prospects...
+                Adding Contacts...
               </>
             ) : (
               <>
                 <CheckCircle2 className="mr-1.5 h-4 w-4" />
-                Enroll {selectedLeadIds.length} Leads
+                Add {selectedLeadIds.length} Contacts
               </>
             )}
           </Button>

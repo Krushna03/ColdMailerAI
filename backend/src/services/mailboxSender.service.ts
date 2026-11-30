@@ -168,14 +168,46 @@ async function sendViaMicrosoft({ mailbox, credentials, to, subject, html, text 
     saveToSentItems: "true",
   };
 
-  const response = await fetch(sendMailUrl, {
+  let currentAccessToken = credentials.accessToken;
+
+  let response = await fetch(sendMailUrl, {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${credentials.accessToken}`,
+      Authorization: `Bearer ${currentAccessToken}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify(payload),
   });
+
+  // Self-heal: if token expired during execution (401), refresh once and retry
+  if (response.status === 401 && credentials.refreshToken) {
+    const newTokens = await refreshMicrosoftTokens({ refreshToken: credentials.refreshToken });
+    if (newTokens?.accessToken) {
+      currentAccessToken = newTokens.accessToken;
+      await saveMailboxCredentials({
+        mailboxId: mailbox._id,
+        workspaceId: mailbox.workspaceId,
+        provider: mailbox.provider,
+        authType: "oauth2",
+        credentials: {
+          ...credentials,
+          accessToken: newTokens.accessToken,
+          refreshToken: newTokens.refreshToken || credentials.refreshToken,
+        },
+      });
+      mailbox.tokenExpiresAt = newTokens.tokenExpiresAt;
+      await mailbox.save();
+
+      response = await fetch(sendMailUrl, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${currentAccessToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
+    }
+  }
 
   if (!response.ok) {
     const errorData: any = await response.json().catch(() => ({}));

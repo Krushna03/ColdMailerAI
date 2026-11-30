@@ -79,10 +79,10 @@ export default function AddLeadDialog({
       <DialogContent className="max-w-xl border border-white/10 bg-surface-900 p-0 text-white sm:rounded-lg">
         <DialogHeader className="space-y-1 border-b border-white/10 px-6 pb-4 pt-5 pr-12 text-left bg-surface-950/60">
           <DialogTitle className="text-lg font-semibold text-white">
-            Add lead
+            Add contact
           </DialogTitle>
           <DialogDescription className="text-xs text-gray-400">
-            Save a recipient and pick the outreach category for this lead.
+            Save a contact and choose a category for organizing your list.
           </DialogDescription>
         </DialogHeader>
 
@@ -191,7 +191,7 @@ export default function AddLeadDialog({
               disabled={isSubmitting}
               className="h-9 px-4 bg-brand text-white hover:bg-brand-400 text-xs sm:text-sm font-semibold rounded-md"
             >
-              {isSubmitting ? "Saving..." : "Add lead"}
+              {isSubmitting ? "Saving..." : "Add contact"}
             </Button>
           </DialogFooter>
         </form>

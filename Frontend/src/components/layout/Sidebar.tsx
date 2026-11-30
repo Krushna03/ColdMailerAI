@@ -248,7 +248,7 @@ export default function Sidebar() {
             className="w-full rounded-xl border-white/20 bg-brand-700 text-white hover:bg-brand-400"
             onClick={() => { closeSidebar(); navigate("/dashboard/leads"); }}
           >
-            Leads
+            Contacts
           </Button>
         </div>
       </div>

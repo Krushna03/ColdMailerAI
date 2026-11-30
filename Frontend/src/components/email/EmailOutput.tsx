@@ -188,8 +188,8 @@ export function EmailOutput({
   const handleOpenSendModal = () => {
     if (mailboxes.length === 0) {
       toast({
-        title: "No Connected Mailbox",
-        description: "Please connect a Gmail, Outlook, or SMTP mailbox in your dashboard first.",
+        title: "No Email Account Connected",
+        description: "Please connect a Gmail, Outlook, or custom email account first.",
       });
       navigate("/dashboard/mailboxes");
       return;
@@ -214,8 +214,8 @@ export function EmailOutput({
 
     if (!emailId) {
       toast({
-        title: "Email not persisted",
-        description: "Cannot dispatch unsaved email without an email ID.",
+        title: "Email not saved yet",
+        description: "Please save or regenerate this email before sending.",
         variant: "destructive",
       });
       return;
@@ -516,7 +516,7 @@ export function EmailOutput({
               disabled={!!error || !email}
               size="sm"
             >
-              Send via Mailbox <Send className="mt-0.5 w-3 h-3 p-0" />
+              Send Email <Send className="mt-0.5 w-3 h-3 p-0" />
             </Button>
           </div>
 
@@ -659,22 +659,22 @@ export function EmailOutput({
         <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              Dispatch via Connected Mailbox
+              Send Email
             </DialogTitle>
             <DialogDescription>
-              Select a connected mailbox to deliver this cold email directly.
+              Choose one of your connected email accounts to send this email directly.
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleDispatchEmail} className="space-y-3.5 mt-2">
             <div>
-              <label className="text-xs font-medium text-gray-300">Sending Mailbox</label>
+              <label className="text-xs font-medium text-gray-300">Sending Account</label>
               <Select
                 value={sendMailboxId}
                 onValueChange={(value) => setSendMailboxId(value)}
               >
                 <SelectTrigger className="mt-1 w-full bg-surface-950 border-white/10 text-[12px] md:text-[13px] text-white">
-                  <SelectValue placeholder="Select a connected mailbox" />
+                  <SelectValue placeholder="Select an email account" />
                 </SelectTrigger>
                 <SelectContent className="bg-surface-950 border-white/15 text-white text-[12px] md:text-[13px]">
                   {mailboxes.map((mb: any) => (
@@ -732,7 +732,7 @@ export function EmailOutput({
                 disabled={sendGeneratedEmailMutation.isPending}
                 className="bg-brand hover:bg-brand-400 text-white font-semibold text-xs py-1 gap-1.5"
               >
-                {sendGeneratedEmailMutation.isPending ? "Dispatching..." : "Send Email Now"}
+                {sendGeneratedEmailMutation.isPending ? "Sending..." : "Send Email Now"}
               </Button>
             </DialogFooter>
           </form>

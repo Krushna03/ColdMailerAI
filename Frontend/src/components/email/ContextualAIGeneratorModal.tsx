@@ -309,8 +309,8 @@ export function ContextualAIGeneratorModal({
                 </DialogTitle>
                 <DialogDescription className="text-xs text-gray-400 mt-0.5 text-pretty">
                   {replyContext
-                    ? "Draft a personalized response to the incoming prospect message."
-                    : "Generate personalized cold outreach using prospect details, goals, and cadence context."}
+                    ? "Draft a personalized reply to your contact's message."
+                    : "Generate personalized emails using contact details, goals, and campaign context."}
                 </DialogDescription>
               </div>
             </div>
@@ -368,19 +368,19 @@ export function ContextualAIGeneratorModal({
                   <div className="flex items-center gap-2">
                     <User className="h-4 w-4 text-brand-400" />
                     <h3 className="text-sm font-semibold text-white">
-                      Prospect & Company Information
+                      Contact &amp; Company Information
                     </h3>
                   </div>
 
                   {leads.length > 0 && (
                     <div className="flex items-center gap-2">
-                      <span className="text-xs text-gray-400">Autofill from Lead:</span>
+                      <span className="text-xs text-gray-400">Fill from Contact:</span>
                       <Select
                         value={selectedLeadId}
                         onValueChange={(val) => setSelectedLeadId(val)}
                       >
                         <SelectTrigger className="h-8 w-48 bg-surface-900 border-white/15 text-xs text-white">
-                          <SelectValue placeholder="Select prospect..." />
+                          <SelectValue placeholder="Select contact..." />
                         </SelectTrigger>
                         <SelectContent className="bg-surface-900 border-white/10 text-white max-h-56">
                           <SelectItem value="" className="text-xs">-- Manual Entry --</SelectItem>
@@ -401,13 +401,13 @@ export function ContextualAIGeneratorModal({
                 {isContextFetching && (
                   <div className="flex items-center gap-2 text-xs text-brand-400 py-1">
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    <span>Hydrating context history & sequence data from database...</span>
+                    <span>Loading contact history &amp; campaign context...</span>
                   </div>
                 )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Lead Name *</label>
+                    <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Contact Name *</label>
                     <Input
                       value={leadName}
                       onChange={(e) => setLeadName(e.target.value)}
@@ -416,7 +416,7 @@ export function ContextualAIGeneratorModal({
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Lead Role / Title</label>
+                    <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Job Title / Role</label>
                     <Input
                       value={leadRole}
                       onChange={(e) => setLeadRole(e.target.value)}
@@ -425,7 +425,7 @@ export function ContextualAIGeneratorModal({
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Lead Email</label>
+                    <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Contact Email</label>
                     <Input
                       value={leadEmail}
                       onChange={(e) => setLeadEmail(e.target.value)}
@@ -522,7 +522,7 @@ export function ContextualAIGeneratorModal({
                 <div className="flex items-center gap-2">
                   <Send className="h-4 w-4 text-brand-400" />
                   <h3 className="text-sm font-semibold text-white">
-                    Sender Profile & Cadence Settings
+                    Sender Details &amp; Campaign Step
                   </h3>
                 </div>
 
@@ -559,7 +559,7 @@ export function ContextualAIGeneratorModal({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">Sequence Cadence Step</label>
+                    <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">Campaign Step</label>
                     <Select
                       value={stepType}
                       onValueChange={(val) => {
@@ -571,7 +571,7 @@ export function ContextualAIGeneratorModal({
                       }}
                     >
                       <SelectTrigger className="h-9 bg-surface-900 border-white/15 text-xs text-white rounded-md">
-                        <SelectValue placeholder="Select sequence stage..." />
+                        <SelectValue placeholder="Select campaign step..." />
                       </SelectTrigger>
                       <SelectContent className="bg-surface-900 border-white/15 text-white">
                         {SEQUENCE_STEP_TYPES.map((st) => (
@@ -602,7 +602,7 @@ export function ContextualAIGeneratorModal({
                     <div className="rounded-md bg-surface-900 p-3 border border-white/10 text-xs space-y-1.5">
                       <div className="flex items-center gap-1.5 text-gray-300 font-medium">
                         <Clock className="h-3.5 w-3.5 text-brand" />
-                        <span>Prior Touchpoints Detected ({contextData.previousConversation.history.length})</span>
+                        <span>Previous Emails Found ({contextData.previousConversation.history.length})</span>
                       </div>
                       <div className="space-y-1">
                         {contextData.previousConversation.history.slice(-2).map((msg, i) => (
@@ -683,7 +683,7 @@ export function ContextualAIGeneratorModal({
                 {/* Preheader Preview */}
                 {generatedResult.preheader && (
                   <div className="rounded-lg border border-white/10 bg-surface-950 px-4 py-2.5 flex items-center justify-between text-xs">
-                    <span className="text-gray-400">Inbox Preheader:</span>
+                    <span className="text-gray-400">Inbox Preview Text:</span>
                     <span className="text-gray-300 font-mono truncate max-w-[420px]">
                       {generatedResult.preheader}
                     </span>
@@ -721,9 +721,9 @@ export function ContextualAIGeneratorModal({
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex items-center gap-2.5">
                       <div>
-                        <h4 className="text-xs font-bold text-white">Direct Mailbox Dispatch</h4>
+                        <h4 className="text-xs font-bold text-white">Send Email Directly</h4>
                         <p className="text-[11px] text-gray-400">
-                          Send email to <strong className="text-white">{leadEmail || "prospect"}</strong> via connected mailbox.
+                          Send email to <strong className="text-white">{leadEmail || "contact"}</strong> from a connected account.
                         </p>
                       </div>
                     </div>
@@ -735,7 +735,7 @@ export function ContextualAIGeneratorModal({
                           onValueChange={setSelectedMailboxId}
                         >
                           <SelectTrigger className="h-8 w-60 bg-surface-900 border-white/15 text-xs text-white rounded-md">
-                            <SelectValue placeholder="Select mailbox..." />
+                            <SelectValue placeholder="Select account..." />
                           </SelectTrigger>
                           <SelectContent className="bg-surface-900 border-white/15 text-white max-h-56">
                             {mailboxes.map((mb: any) => (
@@ -746,7 +746,7 @@ export function ContextualAIGeneratorModal({
                           </SelectContent>
                         </Select>
                       ) : (
-                        <span className="text-[11px] text-amber-400">No mailbox connected</span>
+                        <span className="text-[11px] text-amber-400">No email account connected</span>
                       )}
 
                       <Button
@@ -758,12 +758,12 @@ export function ContextualAIGeneratorModal({
                         {sendEmailMutation.isPending ? (
                           <>
                             <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            Dispatching...
+                            Sending...
                           </>
                         ) : (
                           <>
                             <Send className="h-3.5 w-3.5" />
-                            Send via Mailbox
+                            Send Email
                           </>
                         )}
                       </Button>

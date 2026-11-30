@@ -74,7 +74,7 @@ const STATUS_CONFIG: Record<
     icon: <RotateCw className="h-3 w-3 text-orange-400" />,
   },
   dead_letter: {
-    label: "Dead Letter",
+    label: "Failed (Stopped)",
     badgeClass: "bg-rose-500/15 text-rose-400 border-rose-500/30",
     icon: <AlertOctagon className="h-3 w-3 text-rose-400" />,
   },
@@ -149,7 +149,7 @@ export const SequenceQueueTab: React.FC<SequenceQueueTabProps> = ({ sequenceId }
       <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
         <div className="bg-surface-900 border border-white/5 rounded-lg p-3">
           <span className="text-[11px] font-medium text-gray-300 uppercase tracking-wider block">
-            Total Outbox
+            Total Scheduled
           </span>
           <span className="text-xl font-bold text-white mt-1 block">
             {isStatsLoading ? "..." : stats?.total || 0}
@@ -197,7 +197,7 @@ export const SequenceQueueTab: React.FC<SequenceQueueTabProps> = ({ sequenceId }
 
         <div className="bg-surface-900 border border-white/5 rounded-lg p-3">
           <span className="text-[11px] font-medium text-gray-300 uppercase tracking-wider block">
-            Failed / Dead Letter
+            Permanently Failed
           </span>
           <span className="text-xl font-bold text-white mt-1 block">
             {isStatsLoading ? "..." : (stats?.dead_letter || 0)}
@@ -226,7 +226,7 @@ export const SequenceQueueTab: React.FC<SequenceQueueTabProps> = ({ sequenceId }
               }`}
           >
             <Layers className="h-3.5 w-3.5" />
-            <span>Send Jobs ({jobs.length})</span>
+            <span>Scheduled Emails ({jobs.length})</span>
           </button>
 
           <button
@@ -238,7 +238,7 @@ export const SequenceQueueTab: React.FC<SequenceQueueTabProps> = ({ sequenceId }
               }`}
           >
             <Activity className="h-3.5 w-3.5" />
-            <span>Audit Trail ({events.length})</span>
+            <span>Activity Log ({events.length})</span>
           </button>
         </div>
 
@@ -248,17 +248,17 @@ export const SequenceQueueTab: React.FC<SequenceQueueTabProps> = ({ sequenceId }
               <span className="text-xs text-gray-400">Filter status:</span>
               <Select value={selectedStatus} onValueChange={setSelectedStatus}>
                 <SelectTrigger className="w-[145px] h-7 bg-surface-950 border-white/10 text-xs text-white focus:ring-0 focus:ring-offset-0">
-                  <SelectValue placeholder="All States" />
+                  <SelectValue placeholder="All Statuses" />
                 </SelectTrigger>
                 <SelectContent className="bg-surface-950 border-white/10 text-white text-xs">
-                  <SelectItem className="text-xs" value="all">All States</SelectItem>
+                  <SelectItem className="text-xs" value="all">All Statuses</SelectItem>
                   <SelectItem className="text-xs" value="queued">Queued</SelectItem>
                   <SelectItem className="text-xs" value="scheduled">Scheduled</SelectItem>
-                  <SelectItem className="text-xs" value="sending">Sending (Locked)</SelectItem>
+                  <SelectItem className="text-xs" value="sending">Sending</SelectItem>
                   <SelectItem className="text-xs" value="sent">Sent</SelectItem>
                   <SelectItem className="text-xs" value="delivered">Delivered</SelectItem>
                   <SelectItem className="text-xs" value="retry">Retrying</SelectItem>
-                  <SelectItem className="text-xs" value="dead_letter">Dead Letter</SelectItem>
+                  <SelectItem className="text-xs" value="dead_letter">Failed (Stopped)</SelectItem>
                   <SelectItem className="text-xs" value="bounced">Bounced</SelectItem>
                   <SelectItem className="text-xs" value="cancelled">Cancelled</SelectItem>
                 </SelectContent>
@@ -294,11 +294,11 @@ export const SequenceQueueTab: React.FC<SequenceQueueTabProps> = ({ sequenceId }
           ) : jobs.length === 0 ? (
             <div className="py-16 text-center border border-dashed border-white/10 rounded-xl bg-surface-900/30">
               <Inbox className="h-10 w-10 mx-auto text-gray-500 mb-2" />
-              <p className="text-sm font-medium text-gray-300">No jobs in queue</p>
+              <p className="text-sm font-medium text-gray-300">No emails in queue</p>
               <p className="text-xs text-gray-500 mt-1">
                 {selectedStatus !== "all"
-                  ? `No jobs found with status "${selectedStatus}".`
-                  : "Enroll leads and trigger the cadence to dispatch jobs."}
+                  ? `No emails found with status "${selectedStatus}".`
+                  : "Add contacts and activate this campaign to start queuing emails."}
               </p>
             </div>
           ) : (
@@ -438,7 +438,7 @@ export const SequenceQueueTab: React.FC<SequenceQueueTabProps> = ({ sequenceId }
 
                         <div>
                           <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-400 block mb-1">
-                            HTML Payload Preview
+                            Email Content Preview
                           </span>
                           <div className="p-2 rounded bg-surface-900 border border-white/5 max-h-40 overflow-y-auto text-xs text-gray-300 font-sans">
                             {job.messagePayload?.text || "(No text content)"}

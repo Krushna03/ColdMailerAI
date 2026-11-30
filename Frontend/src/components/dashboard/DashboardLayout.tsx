@@ -12,19 +12,19 @@ import { UpgradeModalProvider } from "../../context/UpgradeModalContext";
 
 const pageTitles: Record<string, string> = {
   "/dashboard": "Dashboard",
-  "/dashboard/mailboxes": "Mailboxes",
-  "/dashboard/leads": "Leads",
-  "/dashboard/sequences": "Sequences",
+  "/dashboard/mailboxes": "Email Accounts",
+  "/dashboard/leads": "Contacts",
+  "/dashboard/sequences": "Campaigns",
   "/dashboard/inbox": "Inbox & Replies",
-  "/dashboard/batches": "Batch History",
-  "/dashboard/pricing": "Pricing & Billing",
+  "/dashboard/batches": "Bulk Email History",
+  "/dashboard/pricing": "Plans & Billing",
   "/dashboard/profile": "Profile & Settings",
 };
 
 const getPageTitle = (pathname: string): string => {
   if (pageTitles[pathname]) return pageTitles[pathname];
-  if (pathname.startsWith("/dashboard/sequences/")) return "Sequence Details";
-  if (pathname.startsWith("/dashboard/leads/")) return "Lead Details";
+  if (pathname.startsWith("/dashboard/sequences/")) return "Campaign Details";
+  if (pathname.startsWith("/dashboard/leads/")) return "Contact Details";
   return "Workspace";
 };
 

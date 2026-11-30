@@ -55,7 +55,7 @@ export default function LeadDeliverabilityCard({
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <h3 className="text-sm font-semibold text-white">
-                Email Deliverability
+                Email Verification
               </h3>
               <span
                 className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${verificationBadgeClass(
@@ -75,7 +75,7 @@ export default function LeadDeliverabilityCard({
               )}
             </div>
             <p className="mt-1 text-xs text-gray-400">
-              {reason || (status === "unknown" ? "Email has not been verified yet." : "Deliverability check completed.")}
+              {reason || (status === "unknown" ? "Email has not been verified yet." : "Email address check completed.")}
             </p>
           </div>
         </div>
@@ -91,7 +91,7 @@ export default function LeadDeliverabilityCard({
           <RefreshCw
             className={`mr-1.5 h-3.5 w-3.5 ${isVerifying ? "animate-spin text-brand" : "text-gray-400"}`}
           />
-          {isVerifying ? "Verifying..." : status === "unknown" ? "Verify Deliverability" : "Re-verify Email"}
+          {isVerifying ? "Verifying..." : status === "unknown" ? "Verify Email" : "Re-verify Email"}
         </Button>
       </div>
 
@@ -104,7 +104,7 @@ export default function LeadDeliverabilityCard({
             </span>
           </div>
           <div>
-            <span className="text-gray-400 block text-[11px] font-semibold uppercase tracking-wider">MX Records</span>
+            <span className="text-gray-400 block text-[11px] font-semibold uppercase tracking-wider">Mail Server (MX)</span>
             <span className="font-medium text-white">
               {mxRecords.length > 0 ? `${mxRecords.length} host(s) found` : "None"}
             </span>

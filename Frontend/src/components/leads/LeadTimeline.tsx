@@ -236,7 +236,7 @@ export default function LeadTimeline({
       <section className="rounded-lg border border-dashed border-white/15 bg-surface-900 px-6 py-12 text-center">
         <p className="text-lg font-semibold text-white">No activity yet</p>
         <p className="mt-2 text-sm text-gray-400">
-          Generate an email or schedule a follow-up to start this lead&apos;s activity timeline.
+          Generate an email or schedule a follow-up to start this contact&apos;s activity timeline.
         </p>
       </section>
     );
@@ -245,7 +245,7 @@ export default function LeadTimeline({
   return (
     <section className="space-y-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold text-white">Lead Activity Timeline</h2>
+        <h2 className="text-lg font-semibold text-white">Activity Timeline</h2>
       </div>
 
       <div className="relative space-y-6">

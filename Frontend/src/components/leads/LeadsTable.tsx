@@ -56,9 +56,9 @@ export default function LeadsTable({
   if (!isLoading && leads.length === 0) {
     return (
       <div className="rounded-lg border border-dashed border-white/15 bg-surface-900 px-6 py-16 text-center">
-        <p className="text-base font-semibold text-white">No leads found</p>
+        <p className="text-base font-semibold text-white">No contacts found</p>
         <p className="mt-1 text-xs text-gray-400 max-w-sm mx-auto">
-          There are currently no leads matching your search or filters. Try adjusting your filters or adding a new lead.
+          There are currently no contacts matching your search or filters. Try adjusting your filters or adding a new contact.
         </p>
       </div>
     );
@@ -80,8 +80,8 @@ export default function LeadsTable({
             <TableHead className="h-9 px-3.5 py-2 font-medium">Category</TableHead>
             <TableHead className="h-9 px-3.5 py-2 font-medium">Company</TableHead>
             <TableHead className="h-9 px-3.5 py-2 font-medium">Status</TableHead>
-            <TableHead className="h-9 px-3.5 py-2 font-medium">Deliverability</TableHead>
-            <TableHead className="h-9 px-3.5 py-2 font-medium text-center">Generated</TableHead>
+            <TableHead className="h-9 px-3.5 py-2 font-medium">Email Quality</TableHead>
+            <TableHead className="h-9 px-3.5 py-2 font-medium text-center">Drafts</TableHead>
             <TableHead className="h-9 px-3.5 py-2 font-medium text-center">Sent</TableHead>
             <TableHead className="h-9 px-3.5 py-2 font-medium">Next follow-up</TableHead>
             <TableHead className="h-9 px-3.5 py-2 font-medium text-right">Action</TableHead>

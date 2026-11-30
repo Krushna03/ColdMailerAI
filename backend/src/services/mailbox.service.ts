@@ -147,7 +147,7 @@ export async function connectSmtpMailboxService({
   }
 
   // 2. Create or update Mailbox identity
-  let mailbox = await Mailbox.findOne({ workspaceId, email: cleanEmail });
+  let mailbox = await Mailbox.findOne({ workspaceId, email: cleanEmail, provider: "smtp" });
 
   if (!mailbox) {
     mailbox = new Mailbox({
@@ -241,7 +241,7 @@ export async function connectGoogleMailboxService({
     redirectUri,
   });
 
-  let mailbox = await Mailbox.findOne({ workspaceId, email });
+  let mailbox = await Mailbox.findOne({ workspaceId, email, provider: "gmail" });
 
   if (!mailbox) {
     mailbox = new Mailbox({
@@ -306,7 +306,7 @@ export async function connectMicrosoftMailboxService({
     redirectUri,
   });
 
-  let mailbox = await Mailbox.findOne({ workspaceId, email });
+  let mailbox = await Mailbox.findOne({ workspaceId, email, provider: "outlook" });
 
   if (!mailbox) {
     mailbox = new Mailbox({

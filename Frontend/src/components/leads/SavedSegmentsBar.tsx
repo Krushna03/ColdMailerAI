@@ -47,7 +47,7 @@ export default function SavedSegmentsBar({
         <div className="flex items-center gap-2 flex-nowrap">
           <span className="text-[12px] font-semibold text-gray-400 flex items-center gap-1.5 shrink-0 mr-1 uppercase tracking-wider">
             <Filter className="h-3.5 w-3.5 text-brand-300" />
-            Segments:
+            Lists:
           </span>
 
           {/* All Leads Pill */}
@@ -60,7 +60,7 @@ export default function SavedSegmentsBar({
                 : "bg-surface-900 border-white/10 text-gray-400 hover:text-gray-200 hover:bg-white/5"
             }`}
           >
-            <span>All Leads</span>
+            <span>All Contacts</span>
             <span className="px-1 py-0.2- rounded-full bg-white/10 text-[10px] font-mono text-gray-300">
               {totalLeadsCount}
             </span>
@@ -117,7 +117,7 @@ export default function SavedSegmentsBar({
           className="shrink-0 h-7 border-dashed border-white/20 bg-surface-900/60 hover:text-brand-100 hover:bg-brand/10 hover:border-brand/40 text-xs gap-1.5"
         >
           <Plus className="h-3.5 w-3.5" />
-          <span>New Segment</span>
+          <span>New Smart List</span>
         </Button>
       </div>
 

@@ -192,8 +192,8 @@ export default function LeadProfileForm({
     <section className="rounded-lg border border-white/10 bg-surface-900 p-4 sm:p-5 space-y-6">
       <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-3">
         <div>
-          <h2 className="text-base font-semibold text-white">Lead Profile</h2>
-          <p className="mt-0.5 text-xs text-gray-400">Enterprise contact, company data, tags & custom fields</p>
+          <h2 className="text-base font-semibold text-white">Contact Profile</h2>
+          <p className="mt-0.5 text-xs text-gray-400">Contact details, company info, tags & custom fields</p>
         </div>
         {canSave && (
           <Button
@@ -473,9 +473,9 @@ export default function LeadProfileForm({
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider flex items-center gap-1.5">
               <Sliders className="h-3 w-3 text-brand-300" />
-              Custom Fields (Metadata)
+              Custom Fields
             </span>
-            <span className="text-[11px] text-gray-400">Flexible key-value attributes</span>
+            <span className="text-[11px] text-gray-400">Extra details for this contact</span>
           </div>
 
           <div className="space-y-1.5">

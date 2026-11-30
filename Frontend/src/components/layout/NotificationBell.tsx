@@ -75,7 +75,7 @@ const TYPE_CONFIG: Record<NotificationType, TypeConfig> = {
     icon: Sparkles,
     iconContainerClass: "bg-cyan-500/10 border-cyan-500/25 text-cyan-300",
     badgeClass: "bg-cyan-500/15 text-cyan-300 border-cyan-500/25",
-    label: "Sequence",
+    label: "Campaign",
   },
   system: {
     icon: Bell,
@@ -129,7 +129,7 @@ function sanitizeTitle(rawTitle: string | undefined, type: NotificationType, lea
     case "reply_received":
       return leadName ? `Reply from ${leadName}` : "New reply received";
     case "sequence_stopped":
-      return "Sequence automatically paused";
+      return "Campaign automatically paused";
     default:
       return "Activity alert";
   }
@@ -138,8 +138,8 @@ function sanitizeTitle(rawTitle: string | undefined, type: NotificationType, lea
 function sanitizeMessage(rawMessage: string | undefined, leadName?: string): string {
   if (rawMessage && rawMessage.trim()) return rawMessage.trim();
   return leadName
-    ? `${leadName} interacted with your outreach sequence.`
-    : "A prospect interaction was recorded.";
+    ? `${leadName} interacted with your campaign.`
+    : "A contact interaction was recorded.";
 }
 
 export function NotificationBell() {
@@ -227,7 +227,7 @@ export function NotificationBell() {
                 </DialogTitle>
               </div>
               <DialogDescription className="text-xs text-gray-400 mt-0.5 hidden sm:block">
-                Real-time prospect replies, objections, and outreach sequence alerts
+                Real-time contact replies, objections, and campaign alerts
               </DialogDescription>
             </div>
           </div>
@@ -481,7 +481,7 @@ export function NotificationBell() {
             }}
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-300 hover:text-white transition-colors cursor-pointer group"
           >
-            <span>Open Inbound Inbox</span>
+            <span>Open Inbox & Replies</span>
             <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
           </button>
         </div>

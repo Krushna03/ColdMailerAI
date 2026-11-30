@@ -67,7 +67,7 @@ export default function AddCategoryDialog({
             Add category
           </DialogTitle>
           <DialogDescription className="text-xs text-gray-400">
-            Create a custom outreach category for your leads only.
+            Create a custom category for organizing your contacts.
           </DialogDescription>
         </DialogHeader>
 

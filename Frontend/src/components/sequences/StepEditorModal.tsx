@@ -176,7 +176,7 @@ export default function StepEditorModal({
             <span>{step ? `Edit Step #${step.order}` : `Configure Step #${order}`}</span>
           </DialogTitle>
           <DialogDescription className="text-gray-400 text-xs">
-            Customize cadence actions, wait delays, dynamic templates, or condition rules.
+            Customize email content, wait times, or campaign rules for this step.
           </DialogDescription>
         </DialogHeader>
 
@@ -231,7 +231,7 @@ export default function StepEditorModal({
             </div>
             <div>
               <label className="text-xs font-semibold text-gray-300 block mb-1.5">
-                Execution Delay (Wait before running)
+                Wait Time Before Running
               </label>
               <div className="flex gap-2">
                 <Input
@@ -295,7 +295,7 @@ export default function StepEditorModal({
 
               <div>
                 <label className="text-xs font-semibold text-gray-300 block mb-1.5">
-                  Email Body Template
+                  Email Body
                 </label>
                 <textarea
                   rows={6}
@@ -308,7 +308,7 @@ export default function StepEditorModal({
 
               <div>
                 <label className="text-xs font-semibold flex items-center gap-1 mb-1.5">
-                  Optional Dynamic AI Persona Instruction (Per-Lead Generator)
+                  Optional AI Instructions (Personalized per contact)
                 </label>
                 <Input
                   value={aiPrompt}
@@ -335,9 +335,9 @@ export default function StepEditorModal({
                       <SelectValue placeholder="Select condition check" />
                     </SelectTrigger>
                     <SelectContent className="bg-surface-950 border-white/15 text-white">
-                      <SelectItem value="replyReceived" className="text-xs sm:text-[13px]">Lead has replied to previous email</SelectItem>
+                      <SelectItem value="replyReceived" className="text-xs sm:text-[13px]">Contact replied to previous email</SelectItem>
                       <SelectItem value="emailOpened" className="text-xs sm:text-[13px]">Previous email was opened</SelectItem>
-                      <SelectItem value="leadStatus" className="text-xs sm:text-[13px]">Lead Status</SelectItem>
+                      <SelectItem value="leadStatus" className="text-xs sm:text-[13px]">Contact Status</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -373,8 +373,8 @@ export default function StepEditorModal({
                     <SelectValue placeholder="Select action" />
                   </SelectTrigger>
                   <SelectContent className="bg-surface-950 border-white/15 text-white">
-                    <SelectItem value="stop" className="text-xs sm:text-[13px]">Stop sequence immediately</SelectItem>
-                    <SelectItem value="skip" className="text-xs sm:text-[13px]">Skip this step and proceed to next</SelectItem>
+                    <SelectItem value="stop" className="text-xs sm:text-[13px]">Stop campaign immediately</SelectItem>
+                    <SelectItem value="skip" className="text-xs sm:text-[13px]">Skip this step and move to next</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -443,7 +443,7 @@ export default function StepEditorModal({
             <div className="space-y-3 rounded-xl bg-surface-900/60 p-4 border border-pink-500/20">
               <div>
                 <label className="text-xs font-semibold text-gray-300 block mb-1.5">
-                  AI Action Mode
+                  AI Action Type
                 </label>
                 <Select
                   value={aiActionType}
@@ -453,9 +453,9 @@ export default function StepEditorModal({
                     <SelectValue placeholder="Select AI mode" />
                   </SelectTrigger>
                   <SelectContent className="bg-surface-950 border-white/15 text-white">
-                    <SelectItem value="generate_personalized_intro" className="text-xs sm:text-[13px]">Generate Hyper-Personalized Intro</SelectItem>
-                    <SelectItem value="analyze_lead" className="text-xs sm:text-[13px]">Deep Lead Context Analysis</SelectItem>
-                    <SelectItem value="custom_prompt" className="text-xs sm:text-[13px]">Custom Gemini Prompt</SelectItem>
+                    <SelectItem value="generate_personalized_intro" className="text-xs sm:text-[13px]">Write Personalized Opening</SelectItem>
+                    <SelectItem value="analyze_lead" className="text-xs sm:text-[13px]">Analyze Contact Details</SelectItem>
+                    <SelectItem value="custom_prompt" className="text-xs sm:text-[13px]">Custom AI Prompt</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
