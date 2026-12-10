@@ -3,7 +3,7 @@ import { useQuery, UseQueryResult } from "@tanstack/react-query";
 import { useDispatch, useSelector } from "react-redux";
 import { login } from "../context/authSlice";
 import { useLogout } from "../helpers/tokenValidation";
-import { api, getToken, getErrorMessage } from "../utils";
+import { api, getErrorMessage } from "../utils";
 import { queryKeys } from "./queryKeys";
 import { User } from "../types/user";
 
@@ -22,7 +22,7 @@ export function useUserCount(): UseQueryResult<number, Error> {
 export function useCurrentUser(): UseQueryResult<User, Error> {
   const dispatch = useDispatch();
   const logoutUser = useLogout();
-  const token = getToken();
+  const isAuthenticated = useSelector((state: any) => Boolean(state.auth?.status));
   const reduxUser = useSelector((state: any) => state.auth.userData as User | null);
 
   const query = useQuery<User, Error>({
@@ -31,7 +31,7 @@ export function useCurrentUser(): UseQueryResult<User, Error> {
       const response = await api.get(`/api/v1/user/getCurrentUser`);
       return response.data?.data;
     },
-    enabled: !!token,
+    enabled: isAuthenticated || Boolean(reduxUser),
     placeholderData: reduxUser ?? undefined,
   });
 

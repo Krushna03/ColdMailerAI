@@ -7,11 +7,11 @@ import { useNavigate } from "react-router-dom";
 import { usePayment } from "../hooks/usePayment";
 import { useSelector } from "react-redux";
 import { plans } from "../data/pricingData";
-import { getToken } from "../utils";
 import EnterpriseContactDialog from "../components/payment/EnterpriseContactDialog";
 
 export default function PricingSection() {
   const userData = useSelector((state: any) => state.auth.userData);
+  const isAuthenticated = useSelector((state: any) => Boolean(state.auth.status));
   const navigate = useNavigate();
   const logoutUser = useLogout();
   const {
@@ -19,8 +19,6 @@ export default function PricingSection() {
     resetPaymentState,
   } = usePayment();
   const [showEnterpriseContact, setShowEnterpriseContact] = useState(false);
-
-  const token = getToken();
 
   const handleNavigation = async (planId: string) => {
     const selectedPlan = plans.find((plan) => plan.id === planId);
@@ -30,12 +28,11 @@ export default function PricingSection() {
       return;
     }
 
-    if (!ensureAuthenticated(token, logoutUser, {
+    if (!ensureAuthenticated(isAuthenticated, logoutUser, {
       missingMessage: "Please Login First",
-      expiredMessage: "Session expired. Please Login Again.",
     })) return;
 
-    if (token) {
+    if (isAuthenticated) {
       if (planId === "GETSTARTED") {
         navigate("/dashboard");
       } else {

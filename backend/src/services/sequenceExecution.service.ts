@@ -20,6 +20,15 @@ import { safeFetchWebhook } from "../utils/ssrfValidator.js";
 import { ApiError } from "../utils/ApiError.js";
 
 
+function escapeHtml(input: string): string {
+  return input
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 // Replaces {{variable}} placeholders with lead values.
 // Supports fallback defaults like {{firstName|there}} or {{company|your company}}.
 export function interpolateTemplate(
@@ -87,32 +96,211 @@ export function interpolateTemplate(
 }
 
 
-// Calculates next run date based on delay, allowed sending days, and sending window.
+const WEEKDAY_MAP: Record<string, number> = {
+  Sun: 0,
+  Mon: 1,
+  Tue: 2,
+  Wed: 3,
+  Thu: 4,
+  Fri: 5,
+  Sat: 6,
+};
+
+function resolveValidTimeZone(tz?: string): string {
+  if (!tz) return "UTC";
+  try {
+    Intl.DateTimeFormat("en-US", { timeZone: tz });
+    return tz;
+  } catch {
+    return "UTC";
+  }
+}
+
+function getZonedParts(date: Date, timeZone: string) {
+  const fmt = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  });
+
+  const parts = fmt.formatToParts(date);
+  const get = (type: string) => parts.find((p) => p.type === type)?.value || "0";
+
+  return {
+    year: Number(get("year")),
+    month: Number(get("month")),
+    day: Number(get("day")),
+    weekday: WEEKDAY_MAP[get("weekday")] ?? date.getUTCDay(),
+    hour: Number(get("hour")) % 24,
+    minute: Number(get("minute")),
+    second: Number(get("second")),
+  };
+}
+
+function zonedTimeToUtc(
+  parts: { year: number; month: number; day: number; hour: number; minute: number; second: number },
+  timeZone: string
+): Date {
+  const utcGuess = Date.UTC(
+    parts.year,
+    parts.month - 1,
+    parts.day,
+    parts.hour,
+    parts.minute,
+    parts.second
+  );
+
+  const first = getZonedParts(new Date(utcGuess), timeZone);
+  const firstAsUtc = Date.UTC(
+    first.year,
+    first.month - 1,
+    first.day,
+    first.hour,
+    first.minute,
+    first.second
+  );
+  let resolved = utcGuess - (firstAsUtc - utcGuess);
+
+  // Second pass handles DST transition boundaries accurately
+  const second = getZonedParts(new Date(resolved), timeZone);
+  const secondAsUtc = Date.UTC(
+    second.year,
+    second.month - 1,
+    second.day,
+    second.hour,
+    second.minute,
+    second.second
+  );
+  resolved -= secondAsUtc - Date.UTC(
+    parts.year,
+    parts.month - 1,
+    parts.day,
+    parts.hour,
+    parts.minute,
+    parts.second
+  );
+
+  return new Date(resolved);
+}
+
+function parseTimeString(value: string | undefined, fallbackHour: number, fallbackMinute: number) {
+  if (!value || typeof value !== "string") {
+    return { hour: fallbackHour, minute: fallbackMinute };
+  }
+  const match = value.trim().match(/^(\d{1,2}):(\d{2})$/);
+  if (!match) {
+    return { hour: fallbackHour, minute: fallbackMinute };
+  }
+  const hour = Math.min(23, Math.max(0, Number(match[1])));
+  const minute = Math.min(59, Math.max(0, Number(match[2])));
+  return { hour, minute };
+}
+
+// Calculates next run date based on delay, allowed sending days, sending window, and timezone.
 export function calculateNextRunDate(
   delay: { value: number; unit: "minutes" | "hours" | "days" },
   settings?: any,
   startDate: Date = new Date()
 ): Date {
-  const target = new Date(startDate.getTime());
+  const timeZone = resolveValidTimeZone(settings?.sendWindow?.timezone);
+  let target = new Date(startDate.getTime());
 
   if (delay && delay.value > 0) {
     if (delay.unit === "minutes") {
-      target.setMinutes(target.getMinutes() + delay.value);
+      target = new Date(target.getTime() + delay.value * 60 * 1000);
     } else if (delay.unit === "hours") {
-      target.setHours(target.getHours() + delay.value);
+      target = new Date(target.getTime() + delay.value * 60 * 60 * 1000);
     } else {
-      // Days
-      target.setDate(target.getDate() + delay.value);
+      // Add calendar days in the sequence's configured timezone
+      const z = getZonedParts(target, timeZone);
+      const nextCal = new Date(Date.UTC(z.year, z.month - 1, z.day + delay.value));
+      target = zonedTimeToUtc(
+        {
+          year: nextCal.getUTCFullYear(),
+          month: nextCal.getUTCMonth() + 1,
+          day: nextCal.getUTCDate(),
+          hour: z.hour,
+          minute: z.minute,
+          second: z.second,
+        },
+        timeZone
+      );
     }
   }
 
-  // Adjust for sendOnDays (e.g. Mon-Fri)
-  const allowedDays: number[] = settings?.sendOnDays && settings.sendOnDays.length > 0
-    ? settings.sendOnDays
-    : [1, 2, 3, 4, 5];
+  const rawDays: number[] =
+    settings?.sendOnDays && settings.sendOnDays.length > 0
+      ? settings.sendOnDays.filter((d: number) => Number.isInteger(d) && d >= 0 && d <= 6)
+      : [1, 2, 3, 4, 5];
+  const allowedDays = rawDays.length > 0 ? rawDays : [0, 1, 2, 3, 4, 5, 6];
 
-  while (!allowedDays.includes(target.getDay())) {
-    target.setDate(target.getDate() + 1);
+  const windowEnabled = Boolean(settings?.sendWindow?.enabled);
+  const startWindow = parseTimeString(settings?.sendWindow?.start, 9, 0);
+  const endWindow = parseTimeString(settings?.sendWindow?.end, 17, 0);
+  const startMinutes = startWindow.hour * 60 + startWindow.minute;
+  const endMinutes = endWindow.hour * 60 + endWindow.minute;
+  const validWindow = windowEnabled && startMinutes < endMinutes;
+
+  for (let i = 0; i < 14; i++) {
+    const z = getZonedParts(target, timeZone);
+
+    if (!allowedDays.includes(z.weekday)) {
+      const nextCal = new Date(Date.UTC(z.year, z.month - 1, z.day + 1));
+      target = zonedTimeToUtc(
+        {
+          year: nextCal.getUTCFullYear(),
+          month: nextCal.getUTCMonth() + 1,
+          day: nextCal.getUTCDate(),
+          hour: validWindow ? startWindow.hour : z.hour,
+          minute: validWindow ? startWindow.minute : z.minute,
+          second: validWindow ? 0 : z.second,
+        },
+        timeZone
+      );
+      continue;
+    }
+
+    if (validWindow) {
+      const currentMinutes = z.hour * 60 + z.minute;
+      if (currentMinutes < startMinutes) {
+        target = zonedTimeToUtc(
+          {
+            year: z.year,
+            month: z.month,
+            day: z.day,
+            hour: startWindow.hour,
+            minute: startWindow.minute,
+            second: 0,
+          },
+          timeZone
+        );
+        break;
+      }
+
+      if (currentMinutes >= endMinutes) {
+        const nextCal = new Date(Date.UTC(z.year, z.month - 1, z.day + 1));
+        target = zonedTimeToUtc(
+          {
+            year: nextCal.getUTCFullYear(),
+            month: nextCal.getUTCMonth() + 1,
+            day: nextCal.getUTCDate(),
+            hour: startWindow.hour,
+            minute: startWindow.minute,
+            second: 0,
+          },
+          timeZone
+        );
+        continue;
+      }
+    }
+
+    break;
   }
 
   return target;
@@ -428,7 +616,7 @@ export async function executeEnrollmentStep(
         emailId = emailDoc._id;
 
         // 4. Decoupled Sending Engine: Enqueue SendJob into Queue
-        const html = `<div style="font-family: sans-serif; font-size: 14px; line-height: 1.6; color: #111;">${body.replace(/\n/g, "<br/>")}</div>`;
+        const html = `<div style="font-family: sans-serif; font-size: 14px; line-height: 1.6; color: #111;">${escapeHtml(body).replace(/\n/g, "<br/>")}</div>`;
         const sendJob = await createSendJob({
           workspaceId: sequence.workspaceId,
           userId: sequence.userId,

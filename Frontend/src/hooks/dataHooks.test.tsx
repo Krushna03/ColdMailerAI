@@ -2,6 +2,9 @@ import React from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Provider } from "react-redux";
+import { configureStore } from "@reduxjs/toolkit";
+import authReducer from "../context/authSlice";
 import { usePlanUsage } from "./usePlanUsage";
 import { useUserCount } from "./useUser";
 import { api } from "../utils";
@@ -14,15 +17,23 @@ vi.mock("../utils", async (importActual) => {
   };
 });
 
-const makeToken = (exp: number) => `header.${btoa(JSON.stringify({ exp }))}.sig`;
-const validToken = () => makeToken(Math.floor(Date.now() / 1000) + 3600);
-
-const createWrapper = () => {
+const createWrapper = (isAuthenticated = false) => {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
+  const store = configureStore({
+    reducer: { auth: authReducer },
+    preloadedState: {
+      auth: {
+        status: isAuthenticated,
+        userData: isAuthenticated ? { _id: "1", username: "Alex", email: "a@b.com" } : null,
+      },
+    },
+  });
   return ({ children }: { children: React.ReactNode }) => (
-    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    <Provider store={store}>
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    </Provider>
   );
 };
 
@@ -32,18 +43,17 @@ beforeEach(() => {
 });
 
 describe("usePlanUsage", () => {
-  it("fetches plan usage when a valid token is present", async () => {
-    localStorage.setItem("token", JSON.stringify(validToken()));
+  it("fetches plan usage when authenticated", async () => {
     (api.get as any).mockResolvedValue({ data: { success: true, data: { used: 3, limit: 10 } } });
 
-    const { result } = renderHook(() => usePlanUsage(), { wrapper: createWrapper() });
+    const { result } = renderHook(() => usePlanUsage(), { wrapper: createWrapper(true) });
 
     await waitFor(() => expect(result.current.planUsage).toEqual({ used: 3, limit: 10 }));
     expect(api.get).toHaveBeenCalledWith("/api/v1/email/usage");
   });
 
-  it("does not fetch when there is no token", () => {
-    const { result } = renderHook(() => usePlanUsage(), { wrapper: createWrapper() });
+  it("does not fetch when unauthenticated", () => {
+    const { result } = renderHook(() => usePlanUsage(), { wrapper: createWrapper(false) });
     expect(result.current.planUsage).toBeNull();
     expect(api.get).not.toHaveBeenCalled();
   });

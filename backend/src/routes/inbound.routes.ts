@@ -3,6 +3,7 @@ import rateLimit from "express-rate-limit";
 import { verifyJWT } from "../middlewares/auth.middleware.js";
 import { workspaceMiddleware } from "../middlewares/workspace.middleware.js";
 import { idempotencyMiddleware } from "../middlewares/idempotency.middleware.js";
+import { verifyInboundWebhook } from "../middlewares/inboundWebhook.middleware.js";
 import {
   handleWebhook,
   handleMailboxWebhook,
@@ -29,9 +30,9 @@ const inboundWebhookLimiter = rateLimit({
   },
 });
 
-// 1. PUBLIC WEBHOOKS (Called by external email service providers / forwarding workers)
-router.post("/webhook", inboundWebhookLimiter, handleWebhook);
-router.post("/webhook/:mailboxId", inboundWebhookLimiter, handleMailboxWebhook);
+// 1. PUBLIC WEBHOOKS 
+router.post("/webhook", inboundWebhookLimiter, verifyInboundWebhook, handleWebhook);
+router.post("/webhook/:mailboxId", inboundWebhookLimiter, verifyInboundWebhook, handleMailboxWebhook);
 
 // 2. PROTECTED WORKSPACE ROUTES
 router.use(verifyJWT, workspaceMiddleware, idempotencyMiddleware);

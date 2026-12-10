@@ -10,6 +10,11 @@ import { Email } from "../models/Email.model.js";
 import { Activity } from "../models/Activity.model.js";
 import { sendEmailViaMailbox } from "./mailboxSender.service.js";
 import { recalculateSequenceStatsService } from "./sequence.service.js";
+import {
+  injectEmailTracking,
+  getUnsubscribeUrl,
+  injectUnsubscribeFooter,
+} from "./emailTracking.service.js";
 import { ApiError } from "../utils/ApiError.js";
 
 const DEFAULT_WORKER_ID = `worker-${process.pid}-${Math.random().toString(36).substring(2, 7)}`;
@@ -335,13 +340,59 @@ export async function processSendJob(job: ISendJobDocument): Promise<{
   }
 
   try {
+    if (lead.email && job.messagePayload.to !== lead.email) {
+      job.messagePayload.to = lead.email;
+      await job.save();
+    }
+
+    let trackedHtml = job.messagePayload.html;
+    let trackedText = job.messagePayload.text;
+    let unsubscribeHeaders: Record<string, string> | undefined;
+
+    if (job.leadId) {
+      const unsubscribeUrl = getUnsubscribeUrl({
+        leadId: job.leadId.toString(),
+        workspaceId: job.workspaceId?.toString(),
+        sequenceId: job.sequenceId?.toString(),
+        sendJobId: job._id.toString(),
+      });
+      const withFooter = injectUnsubscribeFooter({
+        html: trackedHtml,
+        text: trackedText,
+        unsubscribeUrl,
+      });
+      trackedHtml = withFooter.html || trackedHtml;
+      trackedText = withFooter.text || trackedText;
+      unsubscribeHeaders = {
+        "List-Unsubscribe": `<${unsubscribeUrl}>`,
+        "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+      };
+    }
+
+    if (trackedHtml && job.sequenceId) {
+      const seq = await Sequence.findById(job.sequenceId)
+        .select("settings.trackOpens settings.trackClicks")
+        .lean();
+      const trackOpens = seq?.settings?.trackOpens ?? true;
+      const trackClicks = seq?.settings?.trackClicks ?? true;
+      if (trackOpens || trackClicks) {
+        trackedHtml = injectEmailTracking({
+          html: trackedHtml,
+          sendJobId: job._id.toString(),
+          trackOpens,
+          trackClicks,
+        });
+      }
+    }
+
     // Dispatch through the mailbox provider
     const sendResult = await sendEmailViaMailbox({
       mailboxId: mailbox._id,
       to: job.messagePayload.to,
       subject: job.messagePayload.subject,
-      html: job.messagePayload.html,
-      text: job.messagePayload.text,
+      html: trackedHtml,
+      text: trackedText,
+      headers: unsubscribeHeaders,
       leadId: job.leadId,
       emailId: job.emailId,
       userId: job.userId,
@@ -403,14 +454,14 @@ export async function processSendJob(job: ISendJobDocument): Promise<{
     }
 
     // Update lead contacted stats
-    const lead = await Lead.findById(job.leadId);
-    if (lead) {
-      if (lead.status === "new") {
-        lead.status = "contacted";
+    const updatedLead = await Lead.findById(job.leadId);
+    if (updatedLead) {
+      if (updatedLead.status === "new") {
+        updatedLead.status = "contacted";
       }
-      lead.emailsSentCount = (lead.emailsSentCount || 0) + 1;
-      lead.lastContactedAt = new Date();
-      await lead.save();
+      updatedLead.emailsSentCount = (updatedLead.emailsSentCount || 0) + 1;
+      updatedLead.lastContactedAt = new Date();
+      await updatedLead.save();
 
       // Log activity to lead timeline for complete visibility
       await Activity.create({

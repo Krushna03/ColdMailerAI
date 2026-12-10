@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
+import crypto from "crypto";
 import request from "supertest";
 import mongoose from "mongoose";
 import nodemailer from "nodemailer";
@@ -22,6 +23,9 @@ import {
   classifyEmailReplyService,
   heuristicReplyClassifier,
 } from "../services/replyClassification.service.js";
+import { saveMailboxCredentials } from "../services/mailboxEncryption.service.js";
+import { syncMailboxRepliesService } from "../services/mailboxInboundSync.service.js";
+import * as mailboxOAuthService from "../services/mailboxOAuth.service.js";
 
 describe("Phase 6 — Reply Detection Pipeline", () => {
   let userToken;
@@ -445,6 +449,316 @@ describe("Phase 6 — Reply Detection Pipeline", () => {
 
       expect(res.status).toBe(200);
       expect(res.body.data.isRead).toBe(true);
+    });
+  });
+
+  describe("Security: Inbound Webhook Authentication", () => {
+    const samplePayload = {
+      from: { name: "Sam Altman", email: "sam@openai.com" },
+      to: "alex@saasgrowth.io",
+      subject: "Re: Intro",
+      text: "Interested in learning more.",
+    };
+
+    it("rejects unauthenticated webhook requests with 401", async () => {
+      const res1 = await request(app)
+        .post("/api/v1/inbound/webhook")
+        .send(samplePayload);
+      expect(res1.status).toBe(401);
+
+      const res2 = await request(app)
+        .post(`/api/v1/inbound/webhook/${mailboxId}`)
+        .send(samplePayload);
+      expect(res2.status).toBe(401);
+    });
+
+    it("rejects invalid webhook secret or tampered HMAC signature with 401", async () => {
+      const resSecret = await request(app)
+        .post("/api/v1/inbound/webhook")
+        .set("x-inbound-webhook-secret", "wrong-secret")
+        .send(samplePayload);
+      expect(resSecret.status).toBe(401);
+
+      const resSig = await request(app)
+        .post("/api/v1/inbound/webhook")
+        .set("x-inbound-signature", "sha256=" + "a".repeat(64))
+        .send(samplePayload);
+      expect(resSig.status).toBe(401);
+    });
+
+    it("fails closed with 503 when no webhook secret is configured", async () => {
+      const prevSecret = process.env.INBOUND_WEBHOOK_SECRET;
+      const prevMailgun = process.env.MAILGUN_WEBHOOK_SIGNING_KEY;
+      delete process.env.INBOUND_WEBHOOK_SECRET;
+      delete process.env.MAILGUN_WEBHOOK_SIGNING_KEY;
+
+      try {
+        const res = await request(app)
+          .post("/api/v1/inbound/webhook")
+          .set("x-inbound-webhook-secret", "anything")
+          .send(samplePayload);
+        expect(res.status).toBe(503);
+      } finally {
+        process.env.INBOUND_WEBHOOK_SECRET = prevSecret;
+        if (prevMailgun) process.env.MAILGUN_WEBHOOK_SIGNING_KEY = prevMailgun;
+      }
+    });
+
+    it("accepts valid x-inbound-webhook-secret header on both webhook endpoints", async () => {
+      const resGlobal = await request(app)
+        .post("/api/v1/inbound/webhook")
+        .set("x-inbound-webhook-secret", process.env.INBOUND_WEBHOOK_SECRET)
+        .send({
+          ...samplePayload,
+          from: { name: "Sam Altman", email: leadEmail },
+          to: mailboxEmail,
+          messageId: `msg-sec-1-${Date.now()}`,
+        });
+      expect(resGlobal.status).toBe(200);
+      expect(resGlobal.body.data.inboundEmailId).toBeDefined();
+
+      const resMailbox = await request(app)
+        .post(`/api/v1/inbound/webhook/${mailboxId}`)
+        .set("Authorization", `Bearer ${process.env.INBOUND_WEBHOOK_SECRET}`)
+        .send({
+          ...samplePayload,
+          from: { name: "Sam Altman", email: leadEmail },
+          messageId: `msg-sec-2-${Date.now()}`,
+        });
+      expect(resMailbox.status).toBe(200);
+      expect(resMailbox.body.data.inboundEmailId).toBeDefined();
+    });
+
+    it("accepts valid HMAC-SHA256 x-inbound-signature header", async () => {
+      const bodyStr = JSON.stringify({
+        ...samplePayload,
+        from: { name: "Sam Altman", email: leadEmail },
+        to: mailboxEmail,
+        messageId: `msg-hmac-${Date.now()}`,
+      });
+      const sig = crypto
+        .createHmac("sha256", process.env.INBOUND_WEBHOOK_SECRET)
+        .update(bodyStr)
+        .digest("hex");
+
+      const res = await request(app)
+        .post("/api/v1/inbound/webhook")
+        .set("Content-Type", "application/json")
+        .set("x-inbound-signature", `sha256=${sig}`)
+        .send(bodyStr);
+
+      expect(res.status).toBe(200);
+      expect(res.body.data.inboundEmailId).toBeDefined();
+    });
+
+    it("verifies Mailgun webhook signature and rejects stale timestamps", async () => {
+      const prevMailgun = process.env.MAILGUN_WEBHOOK_SIGNING_KEY;
+      process.env.MAILGUN_WEBHOOK_SIGNING_KEY = "test_mailgun_signing_key";
+
+      try {
+        const nowTs = String(Math.floor(Date.now() / 1000));
+        const token = "mailgun-random-token";
+        const validSig = crypto
+          .createHmac("sha256", process.env.MAILGUN_WEBHOOK_SIGNING_KEY)
+          .update(`${nowTs}${token}`)
+          .digest("hex");
+
+        const resValid = await request(app)
+          .post(`/api/v1/inbound/webhook/${mailboxId}`)
+          .send({
+            sender: leadEmail,
+            recipient: mailboxEmail,
+            subject: "Re: Mailgun test",
+            "body-plain": "Sounds great, let us talk.",
+            "Message-Id": `msg-mg-valid-${Date.now()}`,
+            signature: { timestamp: nowTs, token, signature: validSig },
+          });
+        expect(resValid.status).toBe(200);
+
+        const staleTs = String(Math.floor(Date.now() / 1000) - 3600);
+        const staleSig = crypto
+          .createHmac("sha256", process.env.MAILGUN_WEBHOOK_SIGNING_KEY)
+          .update(`${staleTs}${token}`)
+          .digest("hex");
+
+        const resStale = await request(app)
+          .post(`/api/v1/inbound/webhook/${mailboxId}`)
+          .send({
+            sender: leadEmail,
+            recipient: mailboxEmail,
+            subject: "Re: Stale",
+            "body-plain": "Replay attempt",
+            signature: { timestamp: staleTs, token, signature: staleSig },
+          });
+        expect(resStale.status).toBe(401);
+      } finally {
+        if (prevMailgun) {
+          process.env.MAILGUN_WEBHOOK_SIGNING_KEY = prevMailgun;
+        } else {
+          delete process.env.MAILGUN_WEBHOOK_SIGNING_KEY;
+        }
+      }
+    });
+  });
+
+  describe("Outlook OAuth Inbound Sync (Microsoft Graph)", () => {
+    async function createOutlookMailbox() {
+      const outlookMailbox = await Mailbox.create({
+        workspaceId,
+        userId,
+        provider: "outlook",
+        email: "sales@outlookcompany.com",
+        name: "Outlook Sales",
+        status: "active",
+      });
+
+      await saveMailboxCredentials({
+        mailboxId: outlookMailbox._id,
+        workspaceId,
+        provider: "outlook",
+        authType: "oauth2",
+        credentials: {
+          accessToken: "ms-access-token-1",
+          refreshToken: "ms-refresh-token-1",
+        },
+      });
+
+      return outlookMailbox;
+    }
+
+    it("syncs replies from Microsoft Graph, halts active sequences, and deduplicates", async () => {
+      const outlookMailbox = await createOutlookMailbox();
+
+      const graphPayload = {
+        value: [
+          {
+            id: "aamak-msg-1",
+            conversationId: "conv-1",
+            internetMessageId: "<reply-outlook-1@openai.com>",
+            subject: "Re: Quick question",
+            from: {
+              emailAddress: { name: "Sam Altman", address: leadEmail },
+            },
+            toRecipients: [
+              { emailAddress: { address: outlookMailbox.email } },
+            ],
+            body: {
+              contentType: "html",
+              content: "<p>Sounds interesting, let us schedule a call this week.</p>",
+            },
+            bodyPreview: "Sounds interesting, let us schedule a call this week.",
+            receivedDateTime: new Date().toISOString(),
+            internetMessageHeaders: [
+              { name: "In-Reply-To", value: outboundMessageId },
+            ],
+          },
+          {
+            // Self-sent or unrelated sender should be skipped
+            id: "aamak-msg-self",
+            internetMessageId: "<self-1@outlookcompany.com>",
+            subject: "Outbox copy",
+            from: {
+              emailAddress: { name: "Me", address: outlookMailbox.email },
+            },
+            body: { contentType: "text", content: "Self copy" },
+          },
+        ],
+      };
+
+      const originalFetch = globalThis.fetch;
+      const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+        const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+        if (url.startsWith("https://graph.microsoft.com")) {
+          return Promise.resolve(
+            new Response(JSON.stringify(graphPayload), {
+              status: 200,
+              headers: { "Content-Type": "application/json" },
+            })
+          );
+        }
+        return originalFetch(input, init);
+      });
+
+      try {
+        const firstSync = await syncMailboxRepliesService(outlookMailbox._id);
+        expect(firstSync.success).toBe(true);
+        expect(firstSync.provider).toBe("outlook");
+        expect(firstSync.newRepliesCount).toBe(1);
+
+        const inbound = await InboundEmail.findOne({
+          "metadata.outlookMessageId": "aamak-msg-1",
+        });
+        expect(inbound).toBeTruthy();
+        expect(inbound.source).toBe("outlook");
+        expect(inbound.leadId.toString()).toBe(leadId.toString());
+
+        const enrollment = await SequenceEnrollment.findById(enrollmentId);
+        expect(enrollment.status).toBe("stopped");
+        expect(enrollment.stopReason).toBe("replied");
+
+        // Second sync with same payload must deduplicate
+        const secondSync = await syncMailboxRepliesService(outlookMailbox._id);
+        expect(secondSync.success).toBe(true);
+        expect(secondSync.newRepliesCount).toBe(0);
+      } finally {
+        fetchSpy.mockRestore();
+      }
+    });
+
+    it("refreshes expired Microsoft token on 401 and retries", async () => {
+      const outlookMailbox = await createOutlookMailbox();
+
+      const refreshSpy = vi
+        .spyOn(mailboxOAuthService, "refreshMicrosoftTokens")
+        .mockResolvedValue({
+          accessToken: "ms-refreshed-token-2",
+          refreshToken: "ms-refresh-token-2",
+          tokenExpiresAt: new Date(Date.now() + 3600_000),
+        });
+
+      const fetchSpy = vi
+        .spyOn(globalThis, "fetch")
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify({ error: { message: "InvalidAuthenticationToken" } }), {
+            status: 401,
+          })
+        )
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify({ value: [] }), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          })
+        );
+
+      try {
+        const res = await syncMailboxRepliesService(outlookMailbox._id);
+        expect(res.success).toBe(true);
+        expect(res.provider).toBe("outlook");
+        expect(refreshSpy).toHaveBeenCalledWith({ refreshToken: "ms-refresh-token-1" });
+        expect(fetchSpy).toHaveBeenCalledTimes(2);
+      } finally {
+        fetchSpy.mockRestore();
+        refreshSpy.mockRestore();
+      }
+    });
+
+    it("returns requiresReauth=true when Graph returns 403", async () => {
+      const outlookMailbox = await createOutlookMailbox();
+
+      const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+        new Response(JSON.stringify({ error: { message: "Access is denied" } }), {
+          status: 403,
+        })
+      );
+
+      try {
+        const res = await syncMailboxRepliesService(outlookMailbox._id);
+        expect(res.success).toBe(false);
+        expect(res.provider).toBe("outlook");
+        expect(res.requiresReauth).toBe(true);
+      } finally {
+        fetchSpy.mockRestore();
+      }
     });
   });
 });

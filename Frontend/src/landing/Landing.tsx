@@ -11,7 +11,8 @@ import { User } from "lucide-react";
 import PricingSection from "./Pricing";
 import MarqueeTestimonials from "./Testimonials";
 import { navigationLinks, features } from "../data/landingData";
-import { fetchToken, isTokenExpired } from "../helpers/tokenValidation";
+import { useSelector } from "react-redux";
+import { RootState } from "../context/store";
 import { useUserCount } from "../hooks/useUser";
 import Seo from "../components/common/Seo";
 import { Toaster } from "../components/ui/toaster";
@@ -19,8 +20,8 @@ import { Toaster } from "../components/ui/toaster";
 export default function LandingPage() {
   const [showMidHeader, setShowMidHeader] = useState(false);
 
-  const tokenFetched = fetchToken();
-  const token = isTokenExpired(tokenFetched);
+  const isAuthenticated = useSelector((state: RootState) => state.auth.status);
+  const token = !isAuthenticated;
 
   const { data: userCount } = useUserCount();
 

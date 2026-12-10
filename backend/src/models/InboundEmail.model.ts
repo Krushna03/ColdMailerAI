@@ -15,9 +15,11 @@ export const REPLY_CATEGORIES = [
 export type ReplyCategory = (typeof REPLY_CATEGORIES)[number];
 
 export const REPLY_SENTIMENTS = ["positive", "negative", "neutral"] as const;
+
 export type ReplySentiment = (typeof REPLY_SENTIMENTS)[number];
 
-export const INBOUND_SOURCES = ["webhook", "imap", "gmail", "simulation", "manual"] as const;
+export const INBOUND_SOURCES = ["webhook", "imap", "gmail", "outlook", "simulation", "manual"] as const;
+
 export type InboundSource = (typeof INBOUND_SOURCES)[number];
 
 export interface IReplyClassification {

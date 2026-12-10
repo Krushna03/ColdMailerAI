@@ -9,7 +9,19 @@ import { SequenceStep } from "../models/SequenceStep.model.js";
 import { SequenceEnrollment } from "../models/SequenceEnrollment.model.js";
 import { Lead } from "../models/Lead.model.js";
 import { Mailbox } from "../models/Mailbox.model.js";
-import { interpolateTemplate, processDueEnrollmentsService } from "../services/sequenceExecution.service.js";
+import {
+  interpolateTemplate,
+  calculateNextRunDate,
+  processDueEnrollmentsService,
+} from "../services/sequenceExecution.service.js";
+import { SendJob } from "../models/SendJob.model.js";
+import { EmailEvent } from "../models/EmailEvent.model.js";
+import {
+  injectEmailTracking,
+  createOpenTrackingToken,
+  createClickTrackingToken,
+  createUnsubscribeToken,
+} from "../services/emailTracking.service.js";
 
 describe("Phase 4 — Sequence Engine Pipeline", () => {
   let userToken;
@@ -86,6 +98,71 @@ describe("Phase 4 — Sequence Engine Pipeline", () => {
       const template = "Hello {{firstName|there}}, we'd love to partner with {{company|your company}}!";
       const rendered = interpolateTemplate(template, lead);
       expect(rendered).toBe("Hello there, we'd love to partner with your company!");
+    });
+  });
+
+  describe("Unit: Scheduling, Sending Window & Timezone", () => {
+    it("snaps to sending window start when target is before window in configured timezone", () => {
+      // 2026-12-07 is a Monday. 10:00 UTC = 05:00 America/New_York (EST, UTC-5)
+      const mondayEarlyUtc = new Date("2026-12-07T10:00:00.000Z");
+      const next = calculateNextRunDate(
+        { value: 0, unit: "minutes" },
+        {
+          sendOnDays: [1, 2, 3, 4, 5],
+          sendWindow: {
+            enabled: true,
+            start: "09:00",
+            end: "17:00",
+            timezone: "America/New_York",
+          },
+        },
+        mondayEarlyUtc
+      );
+
+      // 09:00 EST = 14:00 UTC
+      expect(next.toISOString()).toBe("2026-12-07T14:00:00.000Z");
+    });
+
+    it("advances past weekend to next allowed day at window start when after window end", () => {
+      // 2026-12-11 is a Friday. 23:00 UTC = 18:00 America/New_York (after 17:00 end)
+      const fridayAfterWindowUtc = new Date("2026-12-11T23:00:00.000Z");
+      const next = calculateNextRunDate(
+        { value: 0, unit: "minutes" },
+        {
+          sendOnDays: [1, 2, 3, 4, 5],
+          sendWindow: {
+            enabled: true,
+            start: "09:00",
+            end: "17:00",
+            timezone: "America/New_York",
+          },
+        },
+        fridayAfterWindowUtc
+      );
+
+      // Must skip Sat/Sun and land on Monday 2026-12-14 09:00 EST = 14:00 UTC
+      expect(next.toISOString()).toBe("2026-12-14T14:00:00.000Z");
+    });
+
+    it("evaluates sendOnDays in configured timezone rather than server local time", () => {
+      // 2026-12-07T02:00:00Z is Monday in UTC, but Sunday 21:00 in America/New_York
+      const sundayNightNyUtc = new Date("2026-12-07T02:00:00.000Z");
+      const next = calculateNextRunDate(
+        { value: 0, unit: "minutes" },
+        {
+          sendOnDays: [1, 2, 3, 4, 5],
+          sendWindow: {
+            enabled: true,
+            start: "09:00",
+            end: "17:00",
+            timezone: "America/New_York",
+          },
+        },
+        sundayNightNyUtc
+      );
+
+      // Advances from Sunday night NY to Monday 2026-12-07 09:00 EST = 14:00 UTC
+      expect(next.toISOString()).toBe("2026-12-07T14:00:00.000Z");
     });
   });
 
@@ -369,6 +446,326 @@ describe("Phase 4 — Sequence Engine Pipeline", () => {
 
       expect(resumeRes.status).toBe(200);
       expect(resumeRes.body.data.status).toBe("active");
+    });
+  });
+
+  describe("Integration: Open & Link-Click Tracking", () => {
+    it("injects tracking pixel and rewrites http/https links when enabled", () => {
+      const jobId = new mongoose.Types.ObjectId().toString();
+      const rawHtml =
+        '<div>Hi, check <a href="https://example.com/demo">our demo</a> or <a href="mailto:hi@example.com">email us</a>.</div>';
+
+      const tracked = injectEmailTracking({
+        html: rawHtml,
+        sendJobId: jobId,
+        trackOpens: true,
+        trackClicks: true,
+        baseUrl: "https://api.coldmailer.test",
+      });
+
+      expect(tracked).toContain("https://api.coldmailer.test/api/v1/track/open?t=");
+      expect(tracked).toContain("https://api.coldmailer.test/api/v1/track/click?t=");
+      expect(tracked).toContain('href="mailto:hi@example.com"');
+
+      const untracked = injectEmailTracking({
+        html: rawHtml,
+        sendJobId: jobId,
+        trackOpens: false,
+        trackClicks: false,
+        baseUrl: "https://api.coldmailer.test",
+      });
+      expect(untracked).toBe(rawHtml);
+    });
+
+    it("records unique open events and increments step.stats.openedCount via GET /api/v1/track/open", async () => {
+      const lead = await Lead.create({
+        userId,
+        workspaceId,
+        categoryId,
+        name: "Track Open Lead",
+        email: "open@test.io",
+      });
+
+      const seq = await Sequence.create({
+        workspaceId,
+        userId,
+        name: "Open Tracking Seq",
+        status: "active",
+      });
+
+      const step = await SequenceStep.create({
+        sequenceId: seq._id,
+        workspaceId,
+        order: 1,
+        type: "email",
+        template: { subject: "Hi", body: "Body" },
+      });
+
+      const enrollment = await SequenceEnrollment.create({
+        sequenceId: seq._id,
+        workspaceId,
+        userId,
+        leadId: lead._id,
+        status: "active",
+      });
+
+      const job = await SendJob.create({
+        workspaceId,
+        userId,
+        sequenceId: seq._id,
+        stepId: step._id,
+        stepOrder: 1,
+        enrollmentId: enrollment._id,
+        leadId: lead._id,
+        mailboxId,
+        status: "sent",
+        messagePayload: { to: lead.email, subject: "Hi", html: "<p>Hi</p>", text: "Hi" },
+        idempotencyKey: `track-open-${Date.now()}`,
+      });
+
+      const token = createOpenTrackingToken(job._id.toString());
+
+      const res1 = await request(app).get(`/api/v1/track/open?t=${encodeURIComponent(token)}`);
+      expect(res1.status).toBe(200);
+      expect(res1.headers["content-type"]).toContain("image/gif");
+
+      // Second open should log EmailEvent but NOT double-count openedCount
+      const res2 = await request(app).get(`/api/v1/track/open?t=${encodeURIComponent(token)}`);
+      expect(res2.status).toBe(200);
+
+      const updatedStep = await SequenceStep.findById(step._id);
+      expect(updatedStep.stats.openedCount).toBe(1);
+
+      const openEvents = await EmailEvent.countDocuments({ sendJobId: job._id, type: "opened" });
+      expect(openEvents).toBe(2);
+    });
+
+    it("records click events, redirects 302 to signed URL, and rejects tampered tokens", async () => {
+      const lead = await Lead.create({
+        userId,
+        workspaceId,
+        categoryId,
+        name: "Track Click Lead",
+        email: "click@test.io",
+      });
+
+      const seq = await Sequence.create({
+        workspaceId,
+        userId,
+        name: "Click Tracking Seq",
+        status: "active",
+      });
+
+      const step = await SequenceStep.create({
+        sequenceId: seq._id,
+        workspaceId,
+        order: 1,
+        type: "email",
+        template: { subject: "Hi", body: "Body" },
+      });
+
+      const enrollment = await SequenceEnrollment.create({
+        sequenceId: seq._id,
+        workspaceId,
+        userId,
+        leadId: lead._id,
+        status: "active",
+      });
+
+      const job = await SendJob.create({
+        workspaceId,
+        userId,
+        sequenceId: seq._id,
+        stepId: step._id,
+        stepOrder: 1,
+        enrollmentId: enrollment._id,
+        leadId: lead._id,
+        mailboxId,
+        status: "sent",
+        messagePayload: { to: lead.email, subject: "Hi", html: "<p>Hi</p>", text: "Hi" },
+        idempotencyKey: `track-click-${Date.now()}`,
+      });
+
+      const targetUrl = "https://example.com/pricing?plan=pro";
+      const token = createClickTrackingToken(job._id.toString(), targetUrl);
+
+      const res = await request(app).get(`/api/v1/track/click?t=${encodeURIComponent(token)}`);
+      expect(res.status).toBe(302);
+      expect(res.headers.location).toBe(targetUrl);
+
+      const clickEvent = await EmailEvent.findOne({ sendJobId: job._id, type: "clicked" });
+      expect(clickEvent).toBeTruthy();
+      expect(clickEvent.metadata.url).toBe(targetUrl);
+
+      // Verify SequenceStep.stats.clickedCount incremented once per unique SendJob
+      await request(app).get(`/api/v1/track/click?t=${encodeURIComponent(token)}`);
+      const updatedStep = await SequenceStep.findById(step._id);
+      expect(updatedStep.stats.clickedCount).toBe(1);
+
+      const badRes = await request(app).get("/api/v1/track/click?t=tampered.token");
+      expect(badRes.status).toBe(400);
+    });
+
+    it("handles one-click unsubscribe (GET & POST) and halts enrollments + pending jobs", async () => {
+      const lead = await Lead.create({
+        userId,
+        workspaceId,
+        categoryId,
+        name: "Unsub Lead",
+        email: "unsub@test.io",
+      });
+
+      const seq = await Sequence.create({
+        workspaceId,
+        userId,
+        name: "Unsub Seq",
+        status: "active",
+      });
+
+      const step = await SequenceStep.create({
+        sequenceId: seq._id,
+        workspaceId,
+        order: 1,
+        type: "email",
+        template: { subject: "Hi", body: "Body" },
+      });
+
+      const enrollment = await SequenceEnrollment.create({
+        sequenceId: seq._id,
+        workspaceId,
+        userId,
+        leadId: lead._id,
+        status: "active",
+      });
+
+      const pendingJob = await SendJob.create({
+        workspaceId,
+        userId,
+        sequenceId: seq._id,
+        stepId: step._id,
+        stepOrder: 1,
+        enrollmentId: enrollment._id,
+        leadId: lead._id,
+        mailboxId,
+        status: "queued",
+        messagePayload: { to: lead.email, subject: "Hi", html: "<p>Hi</p>", text: "Hi" },
+        idempotencyKey: `unsub-job-${Date.now()}`,
+      });
+
+      const token = createUnsubscribeToken({
+        leadId: lead._id.toString(),
+        workspaceId: workspaceId.toString(),
+        sequenceId: seq._id.toString(),
+        sendJobId: pendingJob._id.toString(),
+      });
+
+      const getRes = await request(app).get(
+        `/api/v1/track/unsubscribe?t=${encodeURIComponent(token)}`
+      );
+      expect(getRes.status).toBe(200);
+      expect(getRes.text).toContain("You have been unsubscribed");
+
+      const postRes = await request(app).post(
+        `/api/v1/track/unsubscribe?t=${encodeURIComponent(token)}`
+      );
+      expect(postRes.status).toBe(200);
+      expect(postRes.body.success).toBe(true);
+
+      const updatedLead = await Lead.findById(lead._id);
+      expect(updatedLead.tags).toContain("unsubscribed");
+
+      const updatedEnrollment = await SequenceEnrollment.findById(enrollment._id);
+      expect(updatedEnrollment.status).toBe("unsubscribed");
+      expect(updatedEnrollment.stopReason).toBe("unsubscribed");
+
+      const updatedJob = await SendJob.findById(pendingJob._id);
+      expect(updatedJob.status).toBe("cancelled");
+
+      const badRes = await request(app).get("/api/v1/track/unsubscribe?t=bad.token");
+      expect(badRes.status).toBe(400);
+    });
+
+    it("syncs lead email updates to active SequenceEnrollments and pending SendJobs", async () => {
+      const lead = await Lead.create({
+        userId,
+        workspaceId,
+        categoryId,
+        name: "Sync Lead",
+        email: "old-email@company.com",
+        emailVerification: { status: "valid", score: 95 },
+      });
+
+      const seq = await Sequence.create({
+        workspaceId,
+        userId,
+        name: "Email Sync Seq",
+        status: "active",
+      });
+
+      const step = await SequenceStep.create({
+        sequenceId: seq._id,
+        workspaceId,
+        order: 1,
+        type: "email",
+        template: { subject: "Hi", body: "Body" },
+      });
+
+      const enrollment = await SequenceEnrollment.create({
+        sequenceId: seq._id,
+        workspaceId,
+        userId,
+        leadId: lead._id,
+        status: "active",
+        leadSnapshot: { name: lead.name, email: lead.email },
+      });
+
+      const queuedJob = await SendJob.create({
+        workspaceId,
+        userId,
+        sequenceId: seq._id,
+        stepId: step._id,
+        stepOrder: 1,
+        enrollmentId: enrollment._id,
+        leadId: lead._id,
+        mailboxId,
+        status: "queued",
+        messagePayload: { to: lead.email, subject: "Hi", html: "<p>Hi</p>", text: "Hi" },
+        idempotencyKey: `sync-queued-${Date.now()}`,
+      });
+
+      const sentJob = await SendJob.create({
+        workspaceId,
+        userId,
+        sequenceId: seq._id,
+        stepId: step._id,
+        stepOrder: 2,
+        enrollmentId: enrollment._id,
+        leadId: lead._id,
+        mailboxId,
+        status: "sent",
+        messagePayload: { to: lead.email, subject: "Hi 2", html: "<p>Hi 2</p>", text: "Hi 2" },
+        idempotencyKey: `sync-sent-${Date.now()}`,
+      });
+
+      const res = await request(app)
+        .patch(`/api/v1/lead/${lead._id}`)
+        .set("Authorization", `Bearer ${userToken}`)
+        .send({ email: "new-email@company.com" });
+
+      expect(res.status).toBe(200);
+
+      const updatedLead = await Lead.findById(lead._id);
+      expect(updatedLead.email).toBe("new-email@company.com");
+      expect(updatedLead.emailVerification.status).toBe("unknown");
+
+      const updatedEnrollment = await SequenceEnrollment.findById(enrollment._id);
+      expect(updatedEnrollment.leadSnapshot.email).toBe("new-email@company.com");
+
+      const updatedQueued = await SendJob.findById(queuedJob._id);
+      expect(updatedQueued.messagePayload.to).toBe("new-email@company.com");
+
+      const unchangedSent = await SendJob.findById(sentJob._id);
+      expect(unchangedSent.messagePayload.to).toBe("old-email@company.com");
     });
   });
 });

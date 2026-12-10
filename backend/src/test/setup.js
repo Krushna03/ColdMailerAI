@@ -12,6 +12,8 @@ process.env.REFRESH_TOKEN_EXPIRY = "10d";
 process.env.GOOGLE_CLIENT_ID = "test-google-client-id";
 process.env.GEMINIAPIKEY = "test-gemini-key";
 process.env.CLIENT_URL = "http://localhost:5173";
+process.env.INBOUND_WEBHOOK_SECRET = "test_inbound_webhook_secret";
+process.env.ENCRYPTION_KEY = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
 let mongoServer;
 

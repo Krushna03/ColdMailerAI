@@ -74,3 +74,87 @@ describe("current user + logout", () => {
     expect(res.status).toBe(200);
   });
 });
+
+function extractCookie(setCookieHeaders, name) {
+  const match = (setCookieHeaders || []).find((c) => c.startsWith(`${name}=`));
+  return match ? match.split(";")[0] : null;
+}
+
+describe("refresh token rotation (httpOnly cookies)", () => {
+  it("never exposes refreshToken in JSON and rotates via httpOnly cookies", async () => {
+    const { res: regRes } = await registerUser({ email: "refresh@example.com" });
+    expect(regRes.body.data.refreshToken).toBeUndefined();
+
+    const initialRefreshCookie = extractCookie(regRes.headers["set-cookie"], "refreshToken");
+    expect(initialRefreshCookie).toBeTruthy();
+
+    const refreshRes = await request(app)
+      .post("/api/v1/user/refresh-token")
+      .set("Cookie", [initialRefreshCookie]);
+
+    expect(refreshRes.status).toBe(200);
+    expect(refreshRes.body.success).toBe(true);
+    expect(refreshRes.body.data).toBeUndefined();
+
+    const rotatedAccessCookie = extractCookie(refreshRes.headers["set-cookie"], "accessToken");
+    const rotatedRefreshCookie = extractCookie(refreshRes.headers["set-cookie"], "refreshToken");
+    expect(rotatedAccessCookie).toBeTruthy();
+    expect(rotatedRefreshCookie).toBeTruthy();
+
+    // New accessToken cookie works for protected routes
+    const meRes = await request(app)
+      .get("/api/v1/user/getCurrentUser")
+      .set("Cookie", [rotatedAccessCookie]);
+    expect(meRes.status).toBe(200);
+    expect(meRes.body.data.email).toBe("refresh@example.com");
+
+    // Old refreshToken cookie is invalidated after rotation (if rotated token differs)
+    if (rotatedRefreshCookie !== initialRefreshCookie) {
+      const reuseRes = await request(app)
+        .post("/api/v1/user/refresh-token")
+        .set("Cookie", [initialRefreshCookie]);
+      expect(reuseRes.status).toBe(401);
+    }
+  });
+
+  it("rejects missing or invalid refreshToken cookies with 401", async () => {
+    const missingRes = await request(app).post("/api/v1/user/refresh-token");
+    expect(missingRes.status).toBe(401);
+
+    const invalidRes = await request(app)
+      .post("/api/v1/user/refresh-token")
+      .set("Cookie", ["refreshToken=not.a.valid.jwt"]);
+    expect(invalidRes.status).toBe(401);
+  });
+
+  it("invalidates refreshToken cookie on logout", async () => {
+    const { res: regRes, token } = await registerUser({ email: "revoke@example.com" });
+    const refreshCookie = extractCookie(regRes.headers["set-cookie"], "refreshToken");
+
+    await request(app)
+      .post("/api/v1/user/logout")
+      .set("Authorization", `Bearer ${token}`);
+
+    const afterLogoutRes = await request(app)
+      .post("/api/v1/user/refresh-token")
+      .set("Cookie", [refreshCookie]);
+    expect(afterLogoutRes.status).toBe(401);
+  });
+
+  it("blocks cross-origin CSRF mutations when auth cookies are present", async () => {
+    const { res: regRes } = await registerUser({ email: "csrf@example.com" });
+    const refreshCookie = extractCookie(regRes.headers["set-cookie"], "refreshToken");
+
+    const evilOriginRes = await request(app)
+      .post("/api/v1/user/refresh-token")
+      .set("Cookie", [refreshCookie])
+      .set("Origin", "https://evil-attacker.example.com");
+    expect(evilOriginRes.status).toBe(403);
+
+    const trustedOriginRes = await request(app)
+      .post("/api/v1/user/refresh-token")
+      .set("Cookie", [refreshCookie])
+      .set("Origin", "http://localhost:5173");
+    expect(trustedOriginRes.status).toBe(200);
+  });
+});

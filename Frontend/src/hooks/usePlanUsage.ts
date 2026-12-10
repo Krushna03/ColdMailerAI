@@ -1,11 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { api, getToken } from "../utils";
-import { isTokenExpired } from "../helpers/tokenValidation";
+import { useSelector } from "react-redux";
+import { api } from "../utils";
 import { queryKeys } from "./queryKeys";
 
 export function usePlanUsage() {
-  const token = getToken();
-  const enabled = !!token && !isTokenExpired(token);
+  const isAuthenticated = useSelector((state: any) => Boolean(state.auth?.status));
 
   const { data, isLoading } = useQuery({
     queryKey: queryKeys.planUsage,
@@ -13,8 +12,8 @@ export function usePlanUsage() {
       const response = await api.get(`/api/v1/email/usage`);
       return response.data.success ? response.data.data : null;
     },
-    enabled,
+    enabled: isAuthenticated,
   });
 
-  return { planUsage: data ?? null, usageLoading: enabled && isLoading };
+  return { planUsage: data ?? null, usageLoading: isAuthenticated && isLoading };
 }

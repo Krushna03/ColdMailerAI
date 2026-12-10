@@ -7,7 +7,6 @@ import { useSelector } from 'react-redux';
 import { ensureAuthenticated, useLogout } from '../../helpers/tokenValidation';
 import { useErrorToast } from '../../hooks/useErrorToast';
 import { useGenerateEmail } from '../../hooks/useEmail';
-import { getToken } from '../../utils';
 import { RootState } from '../../context/store';
 
 export interface EmailGeneratorProps {
@@ -23,7 +22,7 @@ export function EmailGenerator({ emailGenerated }: EmailGeneratorProps) {
     const [images, setImages] = useState<File[]>([]);
     const { toast } = useToast();
     const navigate = useNavigate();
-    const token = getToken();
+    const token = useSelector((state: RootState) => state.auth.status);
     const logoutUser = useLogout();
     const showErrorToast = useErrorToast();
     const user = useSelector((state: RootState) => state.auth.userData);

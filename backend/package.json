@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit",
     "start": "tsx src/index.ts",
     "worker": "tsx src/workers/workerRunner.ts",
-    "build": "npm install",
+    "build": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "set-test-plan": "tsx src/scripts/setTestPlan.ts"

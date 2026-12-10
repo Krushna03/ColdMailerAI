@@ -1,22 +1,37 @@
-# create a github workflow to build and deploy the frontend project to vercel using vite
+name: Build & Test Frontend
 
-name: Build Project Frontend
-
-on: 
-  push: 
+on:
+  push:
+    branches: [ main ]
+  pull_request:
     branches: [ main ]
 
 jobs:
   build:
-    name: Build and Deploy
+    name: Typecheck, Lint, Test & Build
     runs-on: ubuntu-latest
-    steps: 
+
+    steps:
       - name: Checkout code
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
 
-      - name: Run build
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Run tests
+        run: npm test
+
+      - name: Build production bundle
         run: npm run build
-          

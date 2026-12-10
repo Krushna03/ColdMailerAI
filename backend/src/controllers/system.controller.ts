@@ -26,6 +26,7 @@ export const getMetrics = async (_req: Request, res: Response) => {
   const memoryUsage = process.memoryUsage();
 
   let activeJobsCount = 0;
+  
   try {
     activeJobsCount = await BatchJob.countDocuments({
       status: { $in: ["pending", "processing"] }

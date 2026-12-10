@@ -15,7 +15,7 @@ import HistoryModal from "./HistoryModal";
 import EnterpriseContactDialog from "./EnterpriseContactDialog";
 import { formatDate, formatDaysLabel, getDaysUntil } from "./utils";
 import { login } from "@/context/authSlice";
-import { getToken, getUserData } from "../../utils";
+import { getUserData } from "../../utils";
 import Seo from "../common/Seo";
 import { RootState } from "../../context/store";
 
@@ -34,7 +34,7 @@ const PaymentComponent: React.FC = () => {
   const [showHistory, setShowHistory] = useState(false);
   const [showEnterpriseContact, setShowEnterpriseContact] = useState(false);
 
-  const token = getToken();
+  const token = useSelector((state: RootState) => state.auth.status);
   const userData = useSelector((state: RootState) => state.auth.userData);
   const storedUserData = useMemo(() => getUserData(), []);
   const user = userData || storedUserData || null;

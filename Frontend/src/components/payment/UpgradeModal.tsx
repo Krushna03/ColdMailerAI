@@ -11,7 +11,7 @@ import PlanGrid from "./PlanGrid";
 import EnterpriseContactDialog from "./EnterpriseContactDialog";
 import { usePayment, usePaymentPlans, usePaymentHistory } from "../../hooks/usePayment";
 import { ensureAuthenticated, useLogout } from "../../helpers/tokenValidation";
-import { getToken, getUserData } from "../../utils";
+import { getUserData } from "../../utils";
 import { useToast } from "@/hooks/use-toast";
 import { RootState } from "../../context/store";
 
@@ -21,7 +21,7 @@ interface UpgradeModalProps {
 }
 
 export default function UpgradeModal({ open, onOpenChange }: UpgradeModalProps) {
-  const token = getToken();
+  const token = useSelector((state: RootState) => state.auth.status);
   const userData = useSelector((state: RootState) => state.auth.userData);
   const storedUser = useMemo(() => getUserData(), []);
   const user = userData || storedUser || null;

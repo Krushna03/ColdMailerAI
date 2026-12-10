@@ -9,8 +9,9 @@ import { MdDelete } from "react-icons/md";
 import { useSidebarContext } from "../../context/SidebarContext";
 import { MoreVertical, X } from "lucide-react";
 import { Button } from "../ui/button";
+import { useSelector } from "react-redux";
 import { ensureAuthenticated, useLogout } from "../../helpers/tokenValidation";
-import { getToken, getUserData, capitalizeFirstLetter } from "../../utils";
+import { getUserData, capitalizeFirstLetter } from "../../utils";
 import { useEmailHistory, useDeleteEmail } from "../../hooks/useEmail";
 import { useIsMutating } from "@tanstack/react-query";
 
@@ -19,7 +20,7 @@ export default function Sidebar() {
   const { toast } = useToast();
   const navigate = useNavigate();
 
-  const token = getToken();
+  const token = useSelector((state: any) => Boolean(state.auth?.status));
   const userData = getUserData();
   const userID = userData?._id || null;
   const { isSidebarOpen, setIsSidebarOpen } = useSidebarContext();

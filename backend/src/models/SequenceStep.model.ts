@@ -53,6 +53,7 @@ export interface IStepStats {
   sentCount: number;
   deliveredCount: number;
   openedCount: number;
+  clickedCount: number;
   repliedCount: number;
   failedCount: number;
 }
@@ -213,6 +214,10 @@ const StepStatsSchema = new Schema<IStepStats>(
       default: 0,
     },
     openedCount: {
+      type: Number,
+      default: 0,
+    },
+    clickedCount: {
       type: Number,
       default: 0,
     },

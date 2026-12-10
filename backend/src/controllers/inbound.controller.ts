@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import { isValidObjectId } from "mongoose";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 import { ApiError } from "../utils/ApiError.js";
@@ -143,12 +144,23 @@ export const handleWebhook = asyncHandler(async (req: Request, res: Response) =>
  */
 export const handleMailboxWebhook = asyncHandler(async (req: Request, res: Response) => {
   const mailboxId = String(req.params.mailboxId);
+
+  if (!isValidObjectId(mailboxId)) {
+    throw new ApiError(400, "Invalid mailbox ID");
+  }
+
   const mailbox = await Mailbox.findById(mailboxId);
+
   if (!mailbox) {
     throw new ApiError(404, "Target mailbox not found");
   }
 
   const parsed = parseWebhookPayload(req.body, req.headers);
+
+  if (!parsed.from.email) {
+    throw new ApiError(400, "Missing sender email address in webhook payload");
+  }
+  
   if (!parsed.to) {
     parsed.to = mailbox.email;
   }

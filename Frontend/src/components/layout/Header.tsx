@@ -14,7 +14,7 @@ import {
   DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
 import { PlanUsageNotice } from "../email/PlanUsageNotice";
-import { fetchToken, useLogout } from "../../helpers/tokenValidation";
+import { useLogout } from "../../helpers/tokenValidation";
 import { useSidebarContext } from "../../context/SidebarContext";
 import { usePlanUsage } from "../../hooks/usePlanUsage";
 import { RootState } from "../../context/store";
@@ -24,7 +24,7 @@ export function Header() {
   const [loading, setLoading] = useState(false);
   const { planUsage, usageLoading } = usePlanUsage();
   const user = useSelector((state: RootState) => state.auth.userData);
-  const token = fetchToken();
+  const token = useSelector((state: RootState) => state.auth.status);
   const location = useLocation();
   const logoutUser = useLogout();
   const { setIsSidebarOpen } = useSidebarContext();
