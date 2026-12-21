@@ -2,7 +2,7 @@
 
 Full-stack TypeScript AI cold outreach platform — combining contextual cold email generation (**Google Gemini**), contact & list management, OAuth2/SMTP email account connections, multi-step automated outreach campaigns, AI-classified reply inbox, multi-tenant workspaces, and Razorpay billing.
 
-> **Branch:** `feat/multiple-leads-v2`  
+> **Branch:** `dev-release`  
 > **Architecture:** Monorepo containing a React + Vite + TypeScript frontend (`Frontend/`) and a Node.js + Express + MongoDB + TypeScript API & background worker (`backend/`).
 
 ---
