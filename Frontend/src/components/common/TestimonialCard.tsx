@@ -9,18 +9,18 @@ const TestimonialCard: React.FC<TestimonialCardProps> = ({ card }) => {
   const icon = PLATFORM_ICONS[card.platform] || PLATFORM_ICONS.x;
   
   return (
-    <div className="p-5 rounded-[28px] shadow-lg hover:shadow-xl transition-all duration-200 w-full shrink-0 bg-gradient-to-br from-surface-700 to-surface-800 border border-white/10 cursor-pointer">
+    <div className="lt-card-lift p-5 rounded-xl w-full shrink-0 bg-surface-900 border border-white/10">
       <div className="flex gap-3 mb-3">
         <img
-          className="size-12 rounded-full border-2 border-brand/50"
+          className="size-11 rounded-full border border-brand/50 object-cover"
           src={card.image}
           alt={card.name}
           loading="lazy"
         />
 
         <div className="flex flex-col">
-          <div className="flex items-center gap-1">
-            <p className="font-medium text-gray-200">{card.name}</p>
+          <div className="flex items-center gap-1.5">
+            <p className="font-medium text-white text-sm">{card.name}</p>
 
             {/* Verified Icon */}
             <svg
@@ -43,11 +43,11 @@ const TestimonialCard: React.FC<TestimonialCardProps> = ({ card }) => {
         </div>
       </div>
 
-      <p className="text-sm py-4 text-gray-300 leading-relaxed">
+      <p className="text-sm py-3 text-gray-300 leading-relaxed">
         {card.testimonial}
       </p>
 
-      <div className="flex items-center justify-between text-gray-400 text-xs pt-2 border-t border-white/10">
+      <div className="flex items-center justify-between text-gray-400 text-xs pt-2.5 border-t border-white/10">
         <div className="flex items-center gap-2">
           <span>Posted on</span>
           <a
@@ -63,7 +63,7 @@ const TestimonialCard: React.FC<TestimonialCardProps> = ({ card }) => {
           </a>
         </div>
 
-        <p className="text-gray-400">{card.date}</p>
+        <p className="text-gray-400 font-mono text-[11px]">{card.date}</p>
       </div>
     </div>
   );

@@ -1,106 +1,102 @@
 import { NavLink } from "react-router-dom";
-import { Twitter, Linkedin, Github } from "lucide-react";
+import { Github, Linkedin, Twitter } from "lucide-react";
 
 export default function Footer() {
   return (
-    <footer className="bg-black text-white pt-16 pb-5 sm:pb-8 relative overflow-hidden">
-      <div className="absolute top-1/3 -rotate-12 w-full h-20 bg-brand opacity-30 blur-3xl"></div>
+    <footer className="relative overflow-hidden bg-surface-950 text-white border-t border-white/10">
+      <div className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2 w-[520px] h-[180px] rounded-full bg-brand opacity-15 blur-[120px]" />
 
-      <div className="container mx-auto px-4 md:px-2 max-w-7xl">
-        <div className="flex flex-col md:flex-row justify-between">
-          <div className="mb-10 md:mb-0 max-w-md">
-            <div className="flex items-center mb-4">
-              <div className="mr-3">
-                <img src="/white-logo.png" alt="logo" className="h-9 w-9 sm:h-11 sm:w-11 p-1 rounded" />
-              </div>
-              <span className="text-2xl font-bold">ColdMailerAI</span>
+      <div className="relative z-10 mx-auto max-w-[1280px] px-6 sm:px-10 lg:px-12 pt-28 pb-10">
+        {/* Single Main Section: Brand Left + Link Columns Right */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 pb-10">
+          <div className="lg:col-span-4 space-y-3">
+            <div className="flex items-center gap-2.5">
+              <img src="/white-logo.png" alt="ColdMailerAI logo" className="h-7 w-7 rounded" />
+              <span className="text-xl font-semibold tracking-tight text-white">ColdMailerAI</span>
             </div>
-            <p className="text-gray-400 text-sm leading-relaxed">
-              Your trusted partner in AI solutions, creating smarter systems for smarter businesses.
+            <p className="text-xs sm:text-sm text-gray-400 leading-relaxed max-w-sm">
+              AI-powered cold email generation, lead CRM, auto-pausing sequences, and unified reply triage.
             </p>
-
-            {/* Social icons */}
-            <div className="flex space-x-3 mt-8">
-              <a
-                href="https://www.linkedin.com/in/krushna-sakhare/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-10 h-10 bg-zinc-300 rounded-md flex items-center justify-center hover:bg-zinc-400 transition-colors"
-              >
-                <Linkedin size={18} className="text-brand-600" />
-                <span className="sr-only">LinkedIn</span>
-              </a>
-              <a
-                href="https://github.com/Krushna03/ColdMailer.Ai"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-10 h-10 bg-zinc-300 rounded-md flex items-center justify-center hover:bg-zinc-400 transition-colors"
-              >
-                <Github size={18} className="text-brand-600" />
-                <span className="sr-only">Github</span>
-              </a>
-              <a
-                href="https://x.com/sakhare_kr9294"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-10 h-10 bg-zinc-300 rounded-md flex items-center justify-center hover:bg-zinc-400 transition-colors"
-              >
-                <Twitter size={18} className="text-brand-600" />
-                <span className="sr-only">Twitter</span>
-              </a>
-            </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-x-16 gap-y-8">
-            {/* Sections */}
+          <div className="lg:col-span-8 grid grid-cols-2 sm:grid-cols-4 gap-8 text-sm">
             <div>
-              <h3 className="text-lg font-medium mb-6">Sections</h3>
-              <ul className="space-y-4">
+              <h3 className="text-sm font-bold uppercase tracking-wider text-gray-400 mb-4">
+                Platform
+              </h3>
+              <ul className="space-y-2.5 text-gray-300">
                 <li>
-                  <a href="#features" className="text-gray-400 hover:text-white transition-colors">
+                  <a href="#platform" className="hover:text-white transition-colors">
+                    Workspace
+                  </a>
+                </li>
+                <li>
+                  <a href="#features" className="hover:text-white transition-colors">
                     Features
                   </a>
                 </li>
                 <li>
-                  <a href="#faqs" className="text-gray-400 hover:text-white transition-colors">
-                    Faqs
+                  <a href="#pricing" className="hover:text-white transition-colors">
+                    Pricing
+                  </a>
+                </li>
+              </ul>
+            </div>
+
+            <div>
+              <h3 className="text-sm font-bold uppercase tracking-wider text-gray-400 mb-4">
+                Explore
+              </h3>
+              <ul className="space-y-2.5 text-gray-300">
+                <li>
+                  <a href="#testimonials" className="hover:text-white transition-colors">
+                    Testimonials
                   </a>
                 </li>
                 <li>
-                  <a href="#contact" className="text-gray-400 hover:text-white transition-colors">
+                  <a href="#faqs" className="hover:text-white transition-colors">
+                    FAQs
+                  </a>
+                </li>
+                <li>
+                  <a href="#contact" className="hover:text-white transition-colors">
                     Contact
                   </a>
                 </li>
+              </ul>
+            </div>
+
+            <div>
+              <h3 className="text-sm font-bold uppercase tracking-wider text-gray-400 mb-4">
+                Product
+              </h3>
+              <ul className="space-y-2.5 text-gray-300">
                 <li>
-                  <NavLink to="/sign-up" className="text-gray-400 hover:text-white transition-colors">
-                    Register
+                  <NavLink to="/generate-email" className="hover:text-white transition-colors">
+                    AI Generator
                   </NavLink>
                 </li>
                 <li>
-                  <NavLink to="/sign-in" className="text-gray-400 hover:text-white transition-colors">
-                    Login
+                  <NavLink to="/community" className="hover:text-white transition-colors">
+                    Community
                   </NavLink>
                 </li>
               </ul>
             </div>
 
-            {/* Pages */}
             <div>
-              <h3 className="text-lg font-medium mb-6">Pages</h3>
-              <ul className="space-y-4">
+              <h3 className="text-sm font-bold uppercase tracking-wider text-gray-400 mb-4">
+                Account
+              </h3>
+              <ul className="space-y-2.5 text-gray-300">
                 <li>
-                  <a href="#home" className="text-gray-400 hover:text-white transition-colors">
-                    Home
-                  </a>
-                </li>
-                <li>
-                  <NavLink to="/generate-email" className="text-gray-400 hover:text-white transition-colors">
-                    Generate Email
+                  <NavLink to="/sign-in" className="hover:text-white transition-colors">
+                    Sign in
                   </NavLink>
                 </li>
                 <li>
-                  <NavLink to="/community" className="text-gray-400 hover:text-white transition-colors">
-                    Community
+                  <NavLink to="/sign-up" className="hover:text-white transition-colors">
+                    Create account
                   </NavLink>
                 </li>
               </ul>
@@ -108,8 +104,41 @@ export default function Footer() {
           </div>
         </div>
 
-        <div className="mt-4 text-gray-400 text-center sm:text-left">
-          @Copyright, All rights reserved. ColdMailerAI
+        {/* Bottom Legal & Social Bar */}
+        <div className="pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-4 text-xs text-gray-400">
+            <span>&copy; {new Date().getFullYear()} ColdMailerAI. All rights reserved.</span>
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            <a
+              href="https://www.linkedin.com/in/krushna-sakhare/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-9 h-9 bg-surface-900 border border-white/10 rounded-full flex items-center justify-center text-gray-300 hover:text-white hover:border-brand-300/50 transition-colors"
+            >
+              <Linkedin size={15} />
+              <span className="sr-only">LinkedIn</span>
+            </a>
+            <a
+              href="https://github.com/Krushna03/ColdMailer.Ai"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-9 h-9 bg-surface-900 border border-white/10 rounded-full flex items-center justify-center text-gray-300 hover:text-white hover:border-brand-300/50 transition-colors"
+            >
+              <Github size={15} />
+              <span className="sr-only">GitHub</span>
+            </a>
+            <a
+              href="https://x.com/sakhare_kr9294"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-9 h-9 bg-surface-900 border border-white/10 rounded-full flex items-center justify-center text-gray-300 hover:text-white hover:border-brand-300/50 transition-colors"
+            >
+              <Twitter size={15} />
+              <span className="sr-only">Twitter</span>
+            </a>
+          </div>
         </div>
       </div>
     </footer>

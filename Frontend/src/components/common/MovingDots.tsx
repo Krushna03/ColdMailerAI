@@ -2,7 +2,11 @@
 
 import { memo, useEffect, useRef } from "react";
 
-function MovingDotsComponent() {
+interface MovingDotsProps {
+  contained?: boolean;
+}
+
+function MovingDotsComponent({ contained = false }: MovingDotsProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -12,8 +16,19 @@ function MovingDotsComponent() {
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
+    const getSize = () => {
+      if (contained && canvas.parentElement) {
+        return {
+          width: canvas.parentElement.clientWidth || window.innerWidth,
+          height: canvas.parentElement.clientHeight || window.innerHeight,
+        };
+      }
+      return { width: window.innerWidth, height: window.innerHeight };
+    };
+
+    const initial = getSize();
+    canvas.width = initial.width;
+    canvas.height = initial.height;
 
     const particles: Particle[] = [];
     const particleCount = 50;
@@ -76,8 +91,9 @@ function MovingDotsComponent() {
 
     const handleResize = () => {
       if (!canvas) return;
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
+      const next = getSize();
+      canvas.width = next.width;
+      canvas.height = next.height;
     };
 
     window.addEventListener("resize", handleResize);
@@ -86,9 +102,14 @@ function MovingDotsComponent() {
       cancelAnimationFrame(animationFrameId);
       window.removeEventListener("resize", handleResize);
     };
-  }, []);
+  }, [contained]);
 
-  return <canvas ref={canvasRef} className="fixed inset-0 pointer-events-none" />;
+  return (
+    <canvas
+      ref={canvasRef}
+      className={`${contained ? "absolute inset-0 h-full w-full" : "fixed inset-0"} pointer-events-none`}
+    />
+  );
 }
 
 export const MovingDots = memo(MovingDotsComponent);
