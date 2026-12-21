@@ -5,6 +5,7 @@ import {
   getUserCount,
   login,
   logoutUser,
+  refreshAccessToken,
   register,
 } from "../controllers/user.controller.js";
 import { verifyJWT } from "../middlewares/auth.middleware.js";
@@ -32,11 +33,13 @@ router.route("/register").post(authLimiter, validateRegister, register);
 
 router.route("/login").post(authLimiter, validateLogin, login);
 
+router.route("/refresh-token").post(authLimiter, refreshAccessToken);
+
 router.route("/getCurrentUser").get(verifyJWT, currentUser);
 
 router.route("/logout").post(verifyJWT, logoutUser);
 
-router.route("/google/callback").get(verifyGoogleToken);
+router.route("/google/callback").get(authLimiter, verifyGoogleToken);
 
 router.route("/get-user-count").get(getUserCount);
 

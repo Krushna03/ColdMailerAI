@@ -1,12 +1,14 @@
 import { Request, Response } from "express";
+import jwt from "jsonwebtoken";
 import UserModel from "../models/User.model.js";
 import { generateAccessAndRefreshTokens } from "../utils/token.js";
 import { getCookieOptions } from "../utils/cookie.js";
 
 const register = async (req: Request, res: Response) => {
   const { username, email, password } = req.body;
+  const normalizedEmail = typeof email === "string" ? email.trim().toLowerCase() : email;
 
-  const existingUser = await UserModel.findOne({ email });
+  const existingUser = await UserModel.findOne({ email: normalizedEmail });
 
   if (existingUser) {
     return res.status(409).json({
@@ -17,7 +19,7 @@ const register = async (req: Request, res: Response) => {
 
   const user = await UserModel.create({
     username,
-    email,
+    email: normalizedEmail,
     password,
   });
 
@@ -28,13 +30,14 @@ const register = async (req: Request, res: Response) => {
     });
   }
 
-  const { accessToken } = await generateAccessAndRefreshTokens(user?._id);
+  const { accessToken, refreshToken } = await generateAccessAndRefreshTokens(user?._id);
 
   const options = getCookieOptions();
 
   return res
     .status(201)
     .cookie("accessToken", accessToken, options)
+    .cookie("refreshToken", refreshToken, options)
     .json({
       success: true,
       message: "User registered successfully.",
@@ -83,7 +86,7 @@ const login = async (req: Request, res: Response) => {
     });
   }
 
-  const { accessToken } = await generateAccessAndRefreshTokens(user._id);
+  const { accessToken, refreshToken } = await generateAccessAndRefreshTokens(user._id);
 
   const loggedInUser = await UserModel.findById(user._id).select(
     "-password -refreshToken"
@@ -94,6 +97,7 @@ const login = async (req: Request, res: Response) => {
   return res
     .status(200)
     .cookie("accessToken", accessToken, options)
+    .cookie("refreshToken", refreshToken, options)
     .json({
       success: true,
       message: "User logged In successfully",
@@ -132,10 +136,64 @@ const logoutUser = async (req: Request, res: Response) => {
   return res
     .status(200)
     .clearCookie("accessToken", options)
+    .clearCookie("refreshToken", options)
     .json({
       success: false,
       message: "User logged out successfully",
     });
+};
+
+
+const refreshAccessToken = async (req: Request, res: Response) => {
+  const incomingRefreshToken = req.cookies?.refreshToken;
+
+  if (!incomingRefreshToken) {
+    return res.status(401).json({
+      success: false,
+      message: "Refresh token is required",
+    });
+  }
+
+  try {
+    const decoded = jwt.verify(
+      incomingRefreshToken,
+      process.env.REFRESH_TOKEN_SECRET as string
+    ) as { _id?: string };
+
+    const user = await UserModel.findById(decoded?._id);
+
+    if (!user) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid refresh token",
+      });
+    }
+
+    if (user.refreshToken !== incomingRefreshToken) {
+      return res.status(401).json({
+        success: false,
+        message: "Refresh token is expired or has been revoked",
+      });
+    }
+
+    const { accessToken, refreshToken: newRefreshToken } = await generateAccessAndRefreshTokens(user._id);
+
+    const options = getCookieOptions();
+
+    return res
+      .status(200)
+      .cookie("accessToken", accessToken, options)
+      .cookie("refreshToken", newRefreshToken, options)
+      .json({
+        success: true,
+        message: "Access token refreshed successfully",
+      });
+  } catch {
+    return res.status(401).json({
+      success: false,
+      message: "Invalid or expired refresh token",
+    });
+  }
 };
 
 const getUserCount = async (req: Request, res: Response) => {
@@ -159,4 +217,4 @@ const getUserCount = async (req: Request, res: Response) => {
   }
 };
 
-export { register, login, logoutUser, currentUser, getUserCount };
+export { register, login, logoutUser, refreshAccessToken, currentUser, getUserCount };

@@ -8,7 +8,10 @@ import {
   getDecryptedMailboxCredentials,
   saveMailboxCredentials,
 } from "./mailboxEncryption.service.js";
-import { refreshGoogleTokens } from "./mailboxOAuth.service.js";
+import {
+  refreshGoogleTokens,
+  refreshMicrosoftTokens,
+} from "./mailboxOAuth.service.js";
 import { processInboundEmailService } from "./inboundEmail.service.js";
 import { ImapFlow } from "imapflow";
 import { simpleParser } from "mailparser";
@@ -113,6 +116,10 @@ export async function syncMailboxRepliesService(
 
   if (mailbox.provider === "gmail") {
     return syncGmailMailbox(mailbox);
+  }
+
+  if (mailbox.provider === "outlook") {
+    return syncOutlookMailbox(mailbox);
   }
 
   if (mailbox.provider === "smtp") {
@@ -291,8 +298,9 @@ async function syncGmailMailbox(mailbox: IMailboxDocument): Promise<SyncMailboxR
 
   for (const msgRef of messages) {
     try {
-      // Deduplication check: did we already process this Gmail message?
+      // Deduplication check: did we already process this Gmail message in this workspace?
       const existingInbound = await InboundEmail.findOne({
+        workspaceId: mailbox.workspaceId,
         $or: [
           { "metadata.gmailMessageId": msgRef.id },
           { messageId: `<${msgRef.id}@gmail.com>` },
@@ -422,6 +430,317 @@ async function syncGmailMailbox(mailbox: IMailboxDocument): Promise<SyncMailboxR
     mailboxId: mailbox._id.toString(),
     email: mailbox.email,
     provider: "gmail",
+    success: true,
+    newRepliesCount,
+  };
+}
+
+async function hasRelevantLeadOrSendJob({
+  senderEmail,
+  workspaceId,
+  candidateIds,
+}: {
+  senderEmail: string;
+  workspaceId: Types.ObjectId;
+  candidateIds: string[];
+}): Promise<boolean> {
+  const leadExists = await Lead.findOne({
+    email: senderEmail,
+    workspaceId,
+  }).select("_id");
+
+  if (leadExists) return true;
+
+  const matchingJob =
+    candidateIds.length > 0
+      ? await SendJob.findOne({
+          $or: [
+            { "providerResponse.messageId": { $in: candidateIds } },
+            { "messagePayload.to": senderEmail },
+          ],
+          workspaceId,
+        }).select("_id")
+      : await SendJob.findOne({
+          "messagePayload.to": senderEmail,
+          workspaceId,
+        }).select("_id");
+
+  return Boolean(matchingJob);
+}
+
+/**
+ * Outlook / Microsoft Graph Sync Engine:
+ * 1. Fetches recent Inbox messages via Microsoft Graph REST API
+ * 2. Matches against CRM leads or previously sent SendJobs
+ * 3. Ingests via processInboundEmailService (stops sequence, cancels jobs, AI classifies)
+ */
+async function syncOutlookMailbox(mailbox: IMailboxDocument): Promise<SyncMailboxResult> {
+  let decrypted: Awaited<ReturnType<typeof getDecryptedMailboxCredentials>> | null = null;
+  try {
+    decrypted = await getDecryptedMailboxCredentials(mailbox._id);
+  } catch {
+    decrypted = null;
+  }
+
+  if (!decrypted || !decrypted.credentials) {
+    return {
+      mailboxId: mailbox._id.toString(),
+      email: mailbox.email,
+      provider: "outlook",
+      success: false,
+      newRepliesCount: 0,
+      requiresReauth: true,
+      error: "Mailbox credentials not found. Please reconnect this mailbox.",
+    };
+  }
+
+  let accessToken = decrypted.credentials.accessToken;
+  const refreshToken = decrypted.credentials.refreshToken;
+
+  if (!accessToken && !refreshToken) {
+    return {
+      mailboxId: mailbox._id.toString(),
+      email: mailbox.email,
+      provider: "outlook",
+      success: false,
+      newRepliesCount: 0,
+      requiresReauth: true,
+      error: "No access or refresh token found for mailbox. Reconnection required.",
+    };
+  }
+
+  const ensureValidAccessToken = async (): Promise<string | null> => {
+    if (refreshToken) {
+      try {
+        const newTokens = await refreshMicrosoftTokens({ refreshToken });
+        if (newTokens?.accessToken) {
+          accessToken = newTokens.accessToken;
+          await saveMailboxCredentials({
+            mailboxId: mailbox._id,
+            workspaceId: mailbox.workspaceId,
+            provider: mailbox.provider,
+            authType: "oauth2",
+            credentials: {
+              ...decrypted!.credentials,
+              accessToken: newTokens.accessToken,
+              refreshToken: newTokens.refreshToken || refreshToken,
+            },
+          });
+          mailbox.tokenExpiresAt = newTokens.tokenExpiresAt;
+          await mailbox.save();
+          return newTokens.accessToken;
+        }
+      } catch (err: any) {
+        console.warn(`[Outlook Sync] Token refresh failed for ${mailbox.email}: ${err.message}`);
+        if (
+          err.message?.includes("invalid_grant") ||
+          err.message?.includes("expired or revoked")
+        ) {
+          mailbox.status = "error";
+          mailbox.health.status = "poor";
+          mailbox.health.lastError =
+            "Microsoft OAuth token expired or revoked. Please reconnect this mailbox.";
+          await mailbox.save().catch(() => {});
+        }
+      }
+    }
+    return accessToken || null;
+  };
+
+  if (!accessToken) {
+    accessToken = await ensureValidAccessToken();
+  }
+
+  if (!accessToken) {
+    if (mailbox.status === "active") {
+      mailbox.status = "error";
+      mailbox.health.status = "poor";
+      mailbox.health.lastError =
+        "Microsoft OAuth token expired or revoked. Please reconnect this mailbox.";
+      await mailbox.save().catch(() => {});
+    }
+
+    return {
+      mailboxId: mailbox._id.toString(),
+      email: mailbox.email,
+      provider: "outlook",
+      success: false,
+      newRepliesCount: 0,
+      requiresReauth: true,
+      error: "Microsoft token has expired or was revoked. Please reconnect this mailbox in Mailbox Settings.",
+    };
+  }
+
+  const selectFields = [
+    "id",
+    "conversationId",
+    "internetMessageId",
+    "subject",
+    "from",
+    "toRecipients",
+    "body",
+    "bodyPreview",
+    "receivedDateTime",
+    "internetMessageHeaders",
+  ].join(",");
+
+  const listUrl = `https://graph.microsoft.com/v1.0/me/mailFolders/Inbox/messages?$top=35&$orderby=receivedDateTime%20desc&$select=${selectFields}`;
+
+  let listResp = await fetch(listUrl, {
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+    },
+  });
+
+  if (listResp.status === 401 && refreshToken) {
+    accessToken = await ensureValidAccessToken();
+    if (accessToken) {
+      listResp = await fetch(listUrl, {
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          "Content-Type": "application/json",
+        },
+      });
+    }
+  }
+
+  if (listResp.status === 403) {
+    const errorBody: any = await listResp.json().catch(() => ({}));
+    const errorMsg =
+      errorBody?.error?.message ||
+      "Insufficient permission to read Outlook messages. Re-authorization required.";
+    console.warn(`[Outlook Sync] 403 for ${mailbox.email}: ${errorMsg}`);
+    return {
+      mailboxId: mailbox._id.toString(),
+      email: mailbox.email,
+      provider: "outlook",
+      success: false,
+      newRepliesCount: 0,
+      requiresReauth: true,
+      error:
+        "Microsoft read permission (Mail.Read) missing. Please reconnect this mailbox in Mailbox Settings to enable automated reply syncing.",
+    };
+  }
+
+  if (!listResp.ok) {
+    const errorBody: any = await listResp.json().catch(() => ({}));
+    const errorMsg = errorBody?.error?.message || `Microsoft Graph HTTP ${listResp.status}`;
+    return {
+      mailboxId: mailbox._id.toString(),
+      email: mailbox.email,
+      provider: "outlook",
+      success: false,
+      newRepliesCount: 0,
+      error: `Failed to fetch messages from Outlook: ${errorMsg}`,
+    };
+  }
+
+  const listData: any = await listResp.json();
+  const messages: any[] = listData.value || [];
+
+  let newRepliesCount = 0;
+
+  for (const msg of messages) {
+    try {
+      const internetMessageId = msg.internetMessageId || `<${msg.id}@outlook.com>`;
+
+      const existingInbound = await InboundEmail.findOne({
+        workspaceId: mailbox.workspaceId,
+        $or: [
+          { "metadata.outlookMessageId": msg.id },
+          { messageId: internetMessageId },
+        ],
+      });
+
+      if (existingInbound) {
+        continue;
+      }
+
+      const fromEmail = (msg.from?.emailAddress?.address || "").trim().toLowerCase();
+      const fromName = (msg.from?.emailAddress?.name || "").trim();
+
+      if (!fromEmail || fromEmail === mailbox.email.toLowerCase()) {
+        continue;
+      }
+
+      const headers: HeaderItem[] = Array.isArray(msg.internetMessageHeaders)
+        ? msg.internetMessageHeaders
+        : [];
+      const inReplyTo = getHeader(headers, "In-Reply-To") || undefined;
+      const referencesHeader = getHeader(headers, "References");
+      const references = referencesHeader
+        ? referencesHeader.split(/\s+/).filter(Boolean)
+        : undefined;
+
+      const candidateIds = [inReplyTo, ...(references || [])].filter(Boolean) as string[];
+      const isRelevant = await hasRelevantLeadOrSendJob({
+        senderEmail: fromEmail,
+        workspaceId: mailbox.workspaceId,
+        candidateIds,
+      });
+
+      if (!isRelevant) {
+        continue;
+      }
+
+      const toEmail =
+        msg.toRecipients?.[0]?.emailAddress?.address?.trim().toLowerCase() || mailbox.email;
+      const subject = msg.subject || "(No Subject)";
+
+      const isHtml =
+        typeof msg.body?.contentType === "string" &&
+        msg.body.contentType.toLowerCase() === "html";
+      const bodyHtml = isHtml ? msg.body?.content || "" : "";
+      const bodyText = isHtml
+        ? (msg.bodyPreview || bodyHtml.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim())
+        : msg.body?.content || msg.bodyPreview || "";
+
+      let receivedAt = new Date();
+      if (msg.receivedDateTime) {
+        const parsedDate = new Date(msg.receivedDateTime);
+        if (!isNaN(parsedDate.getTime())) {
+          receivedAt = parsedDate;
+        }
+      }
+
+      const result = await processInboundEmailService({
+        from: { name: fromName, email: fromEmail },
+        to: toEmail,
+        subject,
+        bodyText,
+        bodyHtml,
+        messageId: internetMessageId,
+        inReplyTo,
+        references,
+        mailboxId: mailbox._id,
+        workspaceId: mailbox.workspaceId,
+        userId: mailbox.userId,
+        source: "outlook",
+        receivedAt,
+      });
+
+      if (result.inboundEmail) {
+        result.inboundEmail.metadata = {
+          ...(result.inboundEmail.metadata || {}),
+          outlookMessageId: msg.id,
+          outlookConversationId: msg.conversationId,
+        };
+        await result.inboundEmail.save();
+        newRepliesCount++;
+      }
+    } catch (msgErr: any) {
+      console.error(`[Outlook Sync] Error processing message ${msg?.id}:`, msgErr.message);
+    }
+  }
+
+  (mailbox as any).lastReplySyncAt = new Date();
+  await mailbox.save().catch(() => {});
+
+  return {
+    mailboxId: mailbox._id.toString(),
+    email: mailbox.email,
+    provider: "outlook",
     success: true,
     newRepliesCount,
   };

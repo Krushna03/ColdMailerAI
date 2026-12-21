@@ -9,7 +9,11 @@ import { MailboxCredential } from "../models/MailboxCredential.model.js";
 import { Lead } from "../models/Lead.model.js";
 import { LeadCategory } from "../models/LeadCategory.model.js";
 import { Email } from "../models/Email.model.js";
-import { encryptCredential, decryptCredential } from "../utils/encryption.js";
+import {
+  encryptCredential,
+  decryptCredential,
+  decryptCredentialWithMeta,
+} from "../utils/encryption.js";
 
 describe("Phase 3 — Mailbox Infrastructure Pipeline", () => {
   let userToken;
@@ -69,6 +73,44 @@ describe("Phase 3 — Mailbox Infrastructure Pipeline", () => {
           authTag: badTag,
         });
       }).toThrow();
+    });
+
+    it("throws in production if ENCRYPTION_KEY is missing", () => {
+      const prevNodeEnv = process.env.NODE_ENV;
+      const prevKey = process.env.ENCRYPTION_KEY;
+      process.env.NODE_ENV = "production";
+      delete process.env.ENCRYPTION_KEY;
+
+      try {
+        expect(() => encryptCredential({ token: "abc" })).toThrow(/ENCRYPTION_KEY/);
+      } finally {
+        process.env.NODE_ENV = prevNodeEnv;
+        process.env.ENCRYPTION_KEY = prevKey;
+      }
+    });
+
+    it("decouples decryption from ACCESS_TOKEN_SECRET rotation", () => {
+      const encrypted = encryptCredential({ smtpPass: "my-pass" });
+      const prevAccessSecret = process.env.ACCESS_TOKEN_SECRET;
+      process.env.ACCESS_TOKEN_SECRET = "completely_rotated_jwt_secret";
+
+      try {
+        const decrypted = decryptCredential(encrypted);
+        expect(decrypted).toEqual({ smtpPass: "my-pass" });
+      } finally {
+        process.env.ACCESS_TOKEN_SECRET = prevAccessSecret;
+      }
+    });
+
+    it("decrypts legacy ACCESS_TOKEN_SECRET-derived payloads and flags them for migration", () => {
+      const prevKey = process.env.ENCRYPTION_KEY;
+      delete process.env.ENCRYPTION_KEY;
+      const legacyEncrypted = encryptCredential({ refreshToken: "legacy-token" });
+      process.env.ENCRYPTION_KEY = prevKey;
+
+      const result = decryptCredentialWithMeta(legacyEncrypted);
+      expect(result.usedLegacyKey).toBe(true);
+      expect(result.data).toEqual({ refreshToken: "legacy-token" });
     });
   });
 

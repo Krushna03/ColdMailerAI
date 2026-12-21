@@ -68,13 +68,14 @@ interface SendParams {
   subject: string;
   html?: string;
   text?: string;
+  headers?: Record<string, string>;
 }
 
 /**
  * Sends email via Gmail REST API using OAuth2 tokens and RFC 2822 base64url payload.
  * Bypasses SMTP ports (which are frequently blocked/throttled by ISPs and strict XOAUTH2 scope requirements).
  */
-async function sendViaGmail({ mailbox, credentials, to, subject, html, text }: SendParams) {
+async function sendViaGmail({ mailbox, credentials, to, subject, html, text, headers }: SendParams) {
   // Use nodemailer streamTransport to compile clean, RFC 2822 compliant MIME message
   const composer = nodemailer.createTransport({
     streamTransport: true,
@@ -89,6 +90,7 @@ async function sendViaGmail({ mailbox, credentials, to, subject, html, text }: S
     subject,
     text: text || "",
     html: html || text,
+    ...(headers ? { headers } : {}),
   });
 
   const raw = (builtMail.message as Buffer).toString("base64url");
@@ -220,7 +222,7 @@ async function sendViaMicrosoft({ mailbox, credentials, to, subject, html, text 
 /**
  * Sends email via Custom SMTP.
  */
-async function sendViaSmtp({ mailbox, credentials, to, subject, html, text }: SendParams) {
+async function sendViaSmtp({ mailbox, credentials, to, subject, html, text, headers }: SendParams) {
   const { host, port, secure } = mailbox.smtpConfig || {};
   const user = credentials.smtpUser || mailbox.smtpConfig?.username || mailbox.email;
   const pass = credentials.smtpPass;
@@ -256,6 +258,7 @@ async function sendViaSmtp({ mailbox, credentials, to, subject, html, text }: Se
     subject,
     text: text || "",
     html: html || text,
+    ...(headers ? { headers } : {}),
   });
 
   return { messageId: info.messageId };
@@ -267,6 +270,7 @@ export interface SendEmailViaMailboxParams {
   subject: string;
   html?: string;
   text?: string;
+  headers?: Record<string, string>;
   leadId?: string | Types.ObjectId | null;
   emailId?: string | Types.ObjectId | null;
   userId?: string | Types.ObjectId | null;
@@ -282,6 +286,7 @@ export async function sendEmailViaMailbox({
   subject,
   html,
   text,
+  headers,
   leadId,
   emailId,
   userId,
@@ -321,6 +326,7 @@ export async function sendEmailViaMailbox({
         subject,
         html,
         text,
+        headers,
       });
     } else if (mailbox.provider === "outlook") {
       sendResult = await sendViaMicrosoft({
@@ -339,6 +345,7 @@ export async function sendEmailViaMailbox({
         subject,
         html,
         text,
+        headers,
       });
     } else {
       throw new ApiError(400, `Unsupported mailbox provider: ${mailbox.provider}`);

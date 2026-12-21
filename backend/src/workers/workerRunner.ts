@@ -3,8 +3,10 @@ import connectDB from '../database/db.js';
 import { recoverStaleImportJobs, drainImportJobQueue } from '../services/importJob.service.js';
 import { processDueEnrollmentsService } from '../services/sequenceExecution.service.js';
 import { recoverStaleSendJobs, drainSendJobQueue } from '../services/sendJob.service.js';
+import { syncAllActiveMailboxesService } from '../services/mailboxInboundSync.service.js';
 
 const POLL_INTERVAL_MS = 5000;
+const INBOUND_SYNC_INTERVAL_MS = 30000;
 
 let isRunning = true;
 
@@ -32,7 +34,9 @@ const startWorkerLoop = async () => {
     console.error('[Sending Worker] Stale send job recovery failed:', err);
   }
 
-  console.log(`[Worker] Listening for pending import jobs, sequence enrollments & email send jobs (poll every ${POLL_INTERVAL_MS / 1000}s)...`);
+  console.log(`[Worker] Listening for pending import jobs, sequence enrollments, email send jobs (poll every ${POLL_INTERVAL_MS / 1000}s) & inbound reply sync (every ${INBOUND_SYNC_INTERVAL_MS / 1000}s)...`);
+
+  let lastInboundSyncAt = 0;
 
   while (isRunning) {
     try {
@@ -51,6 +55,15 @@ const startWorkerLoop = async () => {
       await drainSendJobQueue(25);
     } catch (sendErr) {
       console.error('[Sending Worker] Error in send queue drain cycle:', sendErr);
+    }
+
+    if (Date.now() - lastInboundSyncAt >= INBOUND_SYNC_INTERVAL_MS) {
+      lastInboundSyncAt = Date.now();
+      try {
+        await syncAllActiveMailboxesService();
+      } catch (syncErr) {
+        console.error('[Inbound Sync Worker] Error syncing active mailboxes:', syncErr);
+      }
     }
 
     await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));

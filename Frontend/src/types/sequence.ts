@@ -44,6 +44,7 @@ export interface StepStats {
   sentCount: number;
   deliveredCount: number;
   openedCount: number;
+  clickedCount?: number;
   repliedCount: number;
   failedCount: number;
 }

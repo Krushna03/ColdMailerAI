@@ -7,38 +7,38 @@ export interface FaqItem {
 export const faqData: FaqItem[] = [
   {
     id: "item-1",
-    question: "What is Cold Mailer AI?",
+    question: "What does ColdMailerAI actually include?",
     answer:
-      "Cold Mailer AI is an AI-powered platform that helps you generate high-quality cold emails for sales, outreach, networking, job hunting, and more—instantly and effortlessly.",
+      "ColdMailerAI is a complete outreach workspace: an AI cold email & contextual reply generator, a Contacts CRM with CSV import and saved segments, bulk AI batch generation, multi-step automated campaigns, Gmail/Outlook/SMTP mailbox connections, and a unified inbox with AI reply classification.",
   },
   {
     id: "item-2",
-    question: "Do I need to be a copywriter to use this?",
+    question: "How do multi-step campaigns and auto-pause work?",
     answer:
-      "Not at all! Cold Mailer AI is designed for everyone—founders, sales reps, marketers, freelancers, and job seekers. Just enter a few details, and the AI handles the rest.",
+      "You can build sequences with multiple follow-up steps and custom delays, enroll leads or segments in one click, and monitor the live sending queue. As soon as a prospect replies, ColdMailerAI automatically pauses their sequence so you never send an awkward follow-up.",
   },
   {
     id: "item-3",
-    question: "Can I customize the email after it's generated?",
+    question: "Which email accounts can I connect for sending?",
     answer:
-      "Yes, you can regenerate, edit, and fine-tune your email as many times as you need until you're happy with it.",
+      "You can connect Google (Gmail), Microsoft (Outlook), or any custom SMTP mailbox directly in the Email Accounts dashboard. Each mailbox supports connection testing, health monitoring, and configurable daily send limits.",
   },
   {
     id: "item-4",
-    question: "Does it support different use-cases like sales or job outreach?",
+    question: "How does the Unified Inbox & AI reply classification work?",
     answer:
-      "Absolutely! We offer email output for various goals such as sales, partnerships, hiring, client follow-ups, and more.",
+      "Inbound replies from your connected mailboxes sync into one unified inbox. Our AI automatically classifies each reply—such as Interested, Meeting Request, Not Interested, Out of Office, or Unsubscribe—and lets you draft a contextual AI response in one click.",
   },
   {
     id: "item-5",
-    question: "Do you offer a free trial?",
+    question: "Can I import my existing lead lists and generate emails in bulk?",
     answer:
-      "Yes. The Starter plan includes 10 emails per month so you can try Cold Mailer AI before upgrading.",
+      "Yes! Upload any CSV spreadsheet with our interactive preview, organize contacts into categories and saved segments, and run Bulk AI Batch Generation to create personalized emails for your entire list with real-time progress tracking.",
   },
   {
     id: "item-6",
-    question: "Can I use it on mobile?",
+    question: "Is there a free plan to get started?",
     answer:
-      "Yes, the platform is fully responsive and works smoothly on mobile, tablet, and desktop devices.",
+      "Yes. The Starter plan is free forever and includes 10 AI email generations per month, tone customization, and full access to try the platform before upgrading to Professional or Enterprise.",
   },
 ];

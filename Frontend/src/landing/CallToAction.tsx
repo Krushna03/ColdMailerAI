@@ -1,36 +1,31 @@
+import { ArrowRight } from "lucide-react";
 import { NavLink } from "react-router-dom";
 
 export default function CallToAction() {
   return (
-    <section className="w-full pb-16 bg-black text-white relative overflow-hidden">
-      <div className="absolute left-[42%] top-5 w-64 h-64 bg-brand opacity-25 blur-3xl rounded-full z-0"></div>
-
-      <div className="container mx-auto px-4 flex flex-col items-center text-center max-w-3xl z-10 relative">
-        <div className="mb-6">
-          <button className="bg-black border border-gray-700 rounded-full px-4 py-2 flex items-center">
-            <img
-              src="/white-logo.png"
-              width={20}
-              height={20}
-              alt="Radison logo"
-              className="mr-2"
-            />
-            <span>ColdMailerAI</span>
-          </button>
+    <section className="w-full py-20 sm:py-24 bg-surface-950 text-white border-t border-white/10">
+      <div className="mx-auto max-w-[1280px] px-6 sm:px-10 lg:px-12 flex flex-col lg:flex-row lg:items-end justify-between gap-8">
+        <div className="max-w-2xl">
+          <h2 className="text-3xl sm:text-5xl font-medium tracking-[-0.03em] leading-[1.08] text-white">
+            Ready to automate your outbound pipeline?
+          </h2>
+          <p className="mt-4 text-sm sm:text-base text-gray-400 max-w-xl">
+            Start free with AI email generation, CSV lead imports, multi-step sequences, and unified AI reply triage.
+          </p>
         </div>
 
-        <h2 className="text-3xl md:text-5xl font-bold mb-8 leading-tight">
-          Start generating emails
-          <br />
-          that work for you
-        </h2>
-
-        <div className="flex flex-col items-center">
+        <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <NavLink
+            to="/sign-up"
+            className="lt-btn-press inline-flex min-h-[44px] items-center gap-2 rounded-full bg-brand hover:bg-brand-400 text-white font-medium px-6 text-sm transition-colors"
+          >
+            Start Free Workspace <ArrowRight className="h-4 w-4" />
+          </NavLink>
           <NavLink
             to="/generate-email"
-            className="bg-brand-700 hover:bg-brand-800 text-white font-medium py-2 px-5 md:py-3 md:px-8 rounded-full text-lg transition-colors duration-200 mb-3 cursor-pointer"
+            className="lt-btn-press inline-flex min-h-[44px] items-center rounded-full border border-white/15 bg-surface-900 hover:bg-white/5 text-white font-medium px-6 text-sm transition-colors"
           >
-            Try it for Free
+            Try AI Generator
           </NavLink>
         </div>
       </div>

@@ -16,8 +16,14 @@ describe("Phase 0: Production Foundation", () => {
       expect(res.body.uptimeSeconds).toBeDefined();
     });
 
-    it("returns system metrics at /api/v1/system/metrics", async () => {
-      const res = await request(app).get("/api/v1/system/metrics");
+    it("returns system metrics at /api/v1/system/metrics for authenticated users", async () => {
+      const unauthRes = await request(app).get("/api/v1/system/metrics");
+      expect(unauthRes.status).toBe(401);
+
+      const { token } = await registerUser({ email: "metrics-foundation@example.com" });
+      const res = await request(app)
+        .get("/api/v1/system/metrics")
+        .set("Authorization", `Bearer ${token}`);
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
       expect(res.body.data.memory).toBeDefined();

@@ -10,6 +10,7 @@ import { assertCategoryAccessible } from "./leadCategory.service.js";
 import { leadRepository } from "../repositories/lead.repository.js";
 import { buildMongoQueryFromSegment } from "../utils/segmentQueryBuilder.js";
 import { SequenceEnrollment } from "../models/SequenceEnrollment.model.js";
+import { SendJob } from "../models/SendJob.model.js";
 import { checkAndStopLeadSequencesService } from "./sequenceExecution.service.js";
 
 const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
@@ -392,6 +393,7 @@ export const updateLeadService = async ({ leadId, userId, workspaceId, updates }
   }
 
   const oldStatus = lead.status;
+  const oldEmail = (lead.email || "").trim().toLowerCase();
 
   if (updates.categoryId !== undefined) {
     await assertCategoryAccessible({
@@ -477,9 +479,34 @@ export const updateLeadService = async ({ leadId, userId, workspaceId, updates }
     }
   }
 
+  const newEmail = (lead.email || "").trim().toLowerCase();
+
+  const emailChanged = Boolean(newEmail && newEmail !== oldEmail);
+  
+  if (emailChanged) {
+    lead.emailVerification = { status: "unknown" } as any;
+    lead.markModified("emailVerification");
+  }
+
   lead.updatedBy = userId;
   lead.lastActivityAt = new Date();
   await lead.save();
+
+  if (emailChanged) {
+    await Promise.all([
+      SequenceEnrollment.updateMany(
+        { leadId: lead._id, status: { $in: ["active", "paused"] } },
+        { $set: { "leadSnapshot.email": newEmail } }
+      ),
+      SendJob.updateMany(
+        {
+          leadId: lead._id,
+          status: { $in: ["scheduled", "queued", "retry", "failed"] },
+        },
+        { $set: { "messagePayload.to": newEmail } }
+      ),
+    ]);
+  }
 
   if (updates.status !== undefined && updates.status !== oldStatus) {
     const formattedStatus = updates.status.charAt(0).toUpperCase() + updates.status.slice(1);

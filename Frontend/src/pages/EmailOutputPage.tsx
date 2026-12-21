@@ -6,7 +6,7 @@ import Sidebar from "../components/layout/Sidebar";
 import { EmailOutput } from "../components/email/EmailOutput";
 import { Button } from "@/components/ui/button";
 import { Loader2 } from "lucide-react";
-import { getToken } from "../utils";
+import { useSelector } from "react-redux";
 import { ensureAuthenticated, useLogout } from "../helpers/tokenValidation";
 import { useErrorToast } from "../hooks/useErrorToast";
 import { useEmail, useUpdateEmailIteration } from "../hooks/useEmail";
@@ -18,7 +18,7 @@ export default function EmailOutputPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { toast } = useToast();
-  const token = getToken();
+  const token = useSelector((state: any) => Boolean(state.auth?.status));
   const logoutUser = useLogout();
   const showErrorToast = useErrorToast();
 

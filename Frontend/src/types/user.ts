@@ -23,7 +23,7 @@ export interface User {
 
 export interface AuthSuccessData {
   user: User;
-  accessToken: string;
+  accessToken?: string;
 }
 
 export interface AuthApiResponse {

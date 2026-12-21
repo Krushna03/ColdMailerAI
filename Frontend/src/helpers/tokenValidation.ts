@@ -4,51 +4,21 @@ import { logout } from "../context/authSlice";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "../hooks/use-toast";
-import { api } from "../utils";
-
-export const fetchToken = (): string | null => {
-  const storedToken = localStorage.getItem("token");
-  let token: string | null = null;
-  try {
-    token = storedToken ? JSON.parse(storedToken) : null;
-  } catch {
-    token = storedToken;
-  }
-  return token;
-};
-
-export const isTokenExpired = (token: string | null = fetchToken()): boolean => {
-  if (!token) return true;
-  
-  try {
-    const payload = JSON.parse(atob(token.split(".")[1]));
-    const currentTime = Math.floor(Date.now() / 1000);
-    return payload.exp < currentTime;
-  } catch (error) {
-    console.error("Error decoding token:", error);
-    return true;
-  }
-};
+import { api, clearAuthData } from "../utils";
 
 interface EnsureAuthenticatedOptions {
   missingMessage?: string;
-  expiredMessage?: string;
 }
 
 export const ensureAuthenticated = (
-  token: string | null,
+  isAuthenticated: boolean,
   logoutUser: (message: string) => void,
   {
-    missingMessage = "No authentication token found.",
-    expiredMessage = "Session expired. Please log in again.",
+    missingMessage = "Authentication required. Please log in.",
   }: EnsureAuthenticatedOptions = {}
 ): boolean => {
-  if (!token) {
+  if (!isAuthenticated) {
     logoutUser(missingMessage);
-    return false;
-  }
-  if (isTokenExpired(token)) {
-    logoutUser(expiredMessage);
     return false;
   }
   return true;
@@ -83,7 +53,7 @@ export const useLogout = () => {
       console.error("Error invalidating session on logout:", error);
     }
 
-    localStorage.removeItem("token");
+    clearAuthData();
     dispatch(logout());
     navigate(redirectTo);
     queryClient.clear();

@@ -29,7 +29,7 @@ import { useCurrentUser } from "../hooks/useUser";
 import { usePlanUsage } from "../hooks/usePlanUsage";
 import { usePaymentHistory } from "../hooks/usePayment";
 import { formatDate, formatDaysLabel, getDaysUntil } from "../components/payment/utils";
-import { getUserData, getToken } from "../utils";
+import { getUserData } from "../utils";
 import { User } from "../types/user";
 import { Button } from "../components/ui/button";
 import { useToast } from "../hooks/use-toast";
@@ -88,15 +88,15 @@ export default function Profile() {
   const initialTab = (searchParams.get("tab") as SettingsTab) || "profile";
   const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
 
-  const token = getToken();
   const storedUser = getUserData() as User | null;
+  const isAuthenticated = useSelector((state: any) => Boolean(state.auth.status));
   const reduxUser = useSelector((state: any) => state.auth.userData as User | null);
   const user = reduxUser || storedUser;
 
   const { planUsage, usageLoading } = usePlanUsage();
   const { openUpgradeModal } = useUpgradeModal();
 
-  const { data: paymentHistory } = usePaymentHistory(Boolean(token && user));
+  const { data: paymentHistory } = usePaymentHistory(Boolean(isAuthenticated && user));
 
   const { planExpiryDate, daysUntilExpiry } = useMemo(() => {
     const expiryRaw = user?.planExpiresAt || paymentHistory?.planExpiresAt || null;

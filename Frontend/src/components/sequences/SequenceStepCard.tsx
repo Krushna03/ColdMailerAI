@@ -240,6 +240,7 @@ export default function SequenceStepCard({
       {step.stats &&
         (step.stats.deliveredCount > 0 ||
           step.stats.openedCount > 0 ||
+          (step.stats.clickedCount ?? 0) > 0 ||
           step.stats.repliedCount > 0 ||
           step.stats.sentCount > 0) && (
         <div className="mt-3 pt-3 border-t border-white/5 flex items-center gap-4 text-xs text-gray-400">
@@ -248,6 +249,9 @@ export default function SequenceStepCard({
           </div>
           <div>
             Opened: <span className="text-white font-medium">{step.stats.openedCount}</span>
+          </div>
+          <div>
+            Clicked: <span className="text-white font-medium">{step.stats.clickedCount ?? 0}</span>
           </div>
           <div>
             Replied: <span className="text-emerald-400 font-medium">{step.stats.repliedCount}</span>

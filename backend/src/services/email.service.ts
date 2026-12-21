@@ -92,13 +92,33 @@ const checkRegenerationLimit = (user: any, emailRecord: any) => {
   return planConfig;
 };
 
+function buildWorkspaceScope(
+  userId: any,
+  workspaceId?: any,
+  extra: Record<string, any> = {}
+) {
+  if (workspaceId) {
+    return {
+      ...extra,
+      $or: [
+        { workspaceId },
+        { userId, workspaceId: null },
+        { userId, workspaceId: { $exists: false } },
+      ],
+    };
+  }
+  return { ...extra, userId };
+}
+
 export const generateEmailService = async ({
   prompt,
   user,
+  workspaceId = null,
   images = [],
 }: {
   prompt: string;
   user: any;
+  workspaceId?: any;
   images?: any[];
 }) => {
   const now = new Date();
@@ -120,6 +140,7 @@ export const generateEmailService = async ({
     prompt,
     generatedEmail: fullEmail,
     userId: user._id,
+    workspaceId: workspaceId || user?.activeWorkspaceId || null,
   });
 
   const updatedMonthlyUsage = {
@@ -147,12 +168,14 @@ export const generateBatchEmailsService = async ({
   purpose = "",
   tone = "professional",
   user,
+  workspaceId = null,
 }: {
   leadIds: any[];
   instructions?: string;
   purpose?: string;
   tone?: string;
   user: any;
+  workspaceId?: any;
 }) => {
   const now = new Date();
 
@@ -197,6 +220,7 @@ export const generateBatchEmailsService = async ({
         prompt: goal || `Batch outreach email for ${lead.name}`,
         generatedEmail: aiResponse.data,
         userId: user._id,
+        workspaceId: workspaceId || lead.workspaceId || user?.activeWorkspaceId || null,
         leadId: lead._id,
         sendStatus: "generated",
         sentAt: null,
@@ -251,19 +275,20 @@ export const updateEmailService = async ({
   baseEmail,
   modifications,
   user,
+  workspaceId = null,
   images = [],
 }: {
   emailId: any;
   baseEmail: string;
   modifications: string;
   user: any;
+  workspaceId?: any;
   images?: any[];
 }) => {
   // Find email record
-  const emailRecord = await Email.findOne({
-    _id: emailId,
-    userId: user._id,
-  });
+  const emailRecord = await Email.findOne(
+    buildWorkspaceScope(user._id, workspaceId, { _id: emailId })
+  );
 
   if (!emailRecord) {
     throw new ApiError(404, "Email not found");
@@ -299,17 +324,18 @@ export const updateEmailHistoryService = async ({
   emailId,
   modification,
   user,
+  workspaceId = null,
   images = [],
 }: {
   emailId: any;
   modification: string;
   user: any;
+  workspaceId?: any;
   images?: any[];
 }) => {
-  const emailRecord = await Email.findOne({
-    _id: emailId,
-    userId: user._id,
-  });
+  const emailRecord = await Email.findOne(
+    buildWorkspaceScope(user._id, workspaceId, { _id: emailId })
+  );
 
   if (!emailRecord) {
     throw new ApiError(404, "Email not found");
@@ -363,14 +389,16 @@ export const updateEmailHistoryService = async ({
 
 export const getUserEmailHistoryService = async ({
   userId,
+  workspaceId = null,
   limit,
   page,
 }: {
   userId: any;
+  workspaceId?: any;
   limit: number;
   page: number;
 }) => {
-  const emails = await Email.find({ userId })
+  const emails = await Email.find(buildWorkspaceScope(userId, workspaceId))
     .select("_id prompt createdAt updatedAt")
     .sort({ createdAt: -1 })
     .limit(limit)
@@ -386,14 +414,15 @@ export const getUserEmailHistoryService = async ({
 export const getEmailByIdService = async ({
   emailId,
   userId,
+  workspaceId = null,
 }: {
   emailId: any;
   userId: any;
+  workspaceId?: any;
 }) => {
-  const email = await Email.findOne({
-    _id: emailId,
-    userId,
-  });
+  const email = await Email.findOne(
+    buildWorkspaceScope(userId, workspaceId, { _id: emailId })
+  );
 
   if (!email) {
     throw new ApiError(404, "Email not found");
@@ -416,14 +445,15 @@ export const getUsageSummaryService = async (user: any) => {
 export const deleteEmailService = async ({
   emailId,
   userId,
+  workspaceId = null,
 }: {
   emailId: any;
   userId: any;
+  workspaceId?: any;
 }) => {
-  const deletedEmail = await Email.findOneAndDelete({
-    _id: emailId,
-    userId,
-  });
+  const deletedEmail = await Email.findOneAndDelete(
+    buildWorkspaceScope(userId, workspaceId, { _id: emailId })
+  );
 
   if (!deletedEmail) {
     throw new ApiError(404, "Email not found or already deleted");
@@ -439,11 +469,15 @@ export const deleteEmailService = async ({
 export const markEmailSentService = async ({
   emailId,
   userId,
+  workspaceId = null,
 }: {
   emailId: any;
   userId: any;
+  workspaceId?: any;
 }) => {
-  const email = await Email.findOne({ _id: emailId, userId });
+  const email = await Email.findOne(
+    buildWorkspaceScope(userId, workspaceId, { _id: emailId })
+  );
 
   if (!email) {
     throw new ApiError(404, "Email not found");
@@ -497,11 +531,15 @@ export const markEmailSentService = async ({
 export const unmarkEmailSentService = async ({
   emailId,
   userId,
+  workspaceId = null,
 }: {
   emailId: any;
   userId: any;
+  workspaceId?: any;
 }) => {
-  const email = await Email.findOne({ _id: emailId, userId });
+  const email = await Email.findOne(
+    buildWorkspaceScope(userId, workspaceId, { _id: emailId })
+  );
 
   if (!email) {
     throw new ApiError(404, "Email not found");
@@ -709,6 +747,7 @@ export const processBatchJobService = async (jobId: any) => {
           prompt: goal || `Batch outreach email for ${lead.name}`,
           generatedEmail: aiResponse.data,
           userId: user._id,
+          workspaceId: job.workspaceId || lead.workspaceId || user?.activeWorkspaceId || null,
           leadId: lead._id,
           sendStatus: "generated",
           sentAt: null,
@@ -785,12 +824,14 @@ export const createBatchJobService = async ({
   purpose = "",
   tone = "professional",
   user,
+  workspaceId = null,
 }: {
   leadIds: any[];
   instructions?: string;
   purpose?: string;
   tone?: string;
   user: any;
+  workspaceId?: any;
 }) => {
   const now = new Date();
 
@@ -813,6 +854,7 @@ export const createBatchJobService = async ({
 
   const job = await BatchJob.create({
     userId: user._id,
+    workspaceId: workspaceId || user?.activeWorkspaceId || null,
     leadIds,
     instructions,
     purpose,
@@ -831,11 +873,15 @@ export const createBatchJobService = async ({
 export const getBatchJobStatusService = async ({
   jobId,
   userId,
+  workspaceId = null,
 }: {
   jobId: any;
   userId: any;
+  workspaceId?: any;
 }) => {
-  const job = await BatchJob.findOne({ _id: jobId, userId });
+  const job = await BatchJob.findOne(
+    buildWorkspaceScope(userId, workspaceId, { _id: jobId })
+  );
   if (!job) {
     throw new ApiError(404, "Batch job not found");
   }
@@ -844,14 +890,17 @@ export const getBatchJobStatusService = async ({
 
 export const getBatchJobsService = async ({
   userId,
+  workspaceId = null,
   limit,
   page,
 }: {
   userId: any;
+  workspaceId?: any;
   limit?: number;
   page?: number;
 }) => {
-  const query = BatchJob.find({ userId })
+  const scope = buildWorkspaceScope(userId, workspaceId);
+  const query = BatchJob.find(scope)
     .select(
       "_id status totalLeads processedLeads successCount failureCount tone purpose createdAt"
     )
@@ -863,7 +912,7 @@ export const getBatchJobsService = async ({
       .skip(page * limit)
       .lean();
 
-    const total = await BatchJob.countDocuments({ userId });
+    const total = await BatchJob.countDocuments(scope);
     return {
       jobs: jobs || [],
       hasMore: (page + 1) * limit < total,
@@ -880,11 +929,14 @@ export const getBatchJobsService = async ({
 export const deleteBatchJobService = async ({
   jobId,
   userId,
+  workspaceId = null,
 }: {
   jobId: any;
   userId: any;
+  workspaceId?: any;
 }) => {
-  const job = await BatchJob.findOne({ _id: jobId, userId });
+  const scope = buildWorkspaceScope(userId, workspaceId, { _id: jobId });
+  const job = await BatchJob.findOne(scope);
   if (!job) {
     throw new ApiError(404, "Batch job not found");
   }
@@ -894,6 +946,6 @@ export const deleteBatchJobService = async ({
     await job.save();
   }
 
-  await BatchJob.deleteOne({ _id: jobId, userId });
+  await BatchJob.deleteOne(scope);
   return { success: true };
 };

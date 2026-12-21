@@ -215,7 +215,7 @@ const ImportJobSchema = new Schema<IImportJob, ImportJobModelType>(
       default: "",
     },
   },
-  { timestamps: true }
+  { timestamps: true, suppressReservedKeysWarning: true }
 );
 
 ImportJobSchema.index({ userId: 1, createdAt: -1 });

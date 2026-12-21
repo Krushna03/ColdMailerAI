@@ -9,7 +9,7 @@ import Sidebar from "../components/layout/Sidebar"
 import { TiArrowBack } from "react-icons/ti"
 import { ensureAuthenticated, useLogout } from "../helpers/tokenValidation"
 import { useErrorToast } from "../hooks/useErrorToast"
-import { useCopyToClipboard, parseEmail, getToken, capitalizeFirstLetter, openGmailCompose, getUserInitial, getUserData, processImageFiles } from "../utils"
+import { useCopyToClipboard, parseEmail, capitalizeFirstLetter, openGmailCompose, getUserInitial, getUserData, processImageFiles } from "../utils"
 import { useKeyboardOffset } from "../hooks/useKeyboardOffset"
 import { EmailHistoryCard } from "../components/email/EmailHistoryCard"
 import { useEmail, useUpdateEmailIteration } from "../hooks/useEmail"
@@ -35,7 +35,7 @@ export default function EmailHistory() {
   const navigate = useNavigate()
   const location = useLocation()
   const { toast } = useToast()
-  const token = getToken()
+  const token = useSelector((state: RootState) => state.auth.status)
   const logoutUser = useLogout()
   const showErrorToast = useErrorToast()
 

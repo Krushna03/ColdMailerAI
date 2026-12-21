@@ -51,6 +51,7 @@ const generateEmail = asyncHandler(async (req: Request, res: Response) => {
   const result = await generateEmailService({
     prompt,
     user: req.user,
+    workspaceId: (req as any).workspaceId,
     images,
   });
 
@@ -80,6 +81,7 @@ const generateBatchEmails = asyncHandler(async (req: Request, res: Response) => 
     purpose,
     tone,
     user: req.user,
+    workspaceId: (req as any).workspaceId,
   });
 
   return res.status(200).json({
@@ -109,6 +111,7 @@ const updateEmail = asyncHandler(async (req: Request, res: Response) => {
     baseEmail,
     modifications,
     user: req.user,
+    workspaceId: (req as any).workspaceId,
     images,
   });
 
@@ -136,6 +139,7 @@ const getUserEmailHistory = asyncHandler(async (req: Request, res: Response) => 
 
   const { emails, hasMore } = await getUserEmailHistoryService({
     userId,
+    workspaceId: (req as any).workspaceId,
     limit: validatedLimit,
     page: validatedPage,
   });
@@ -174,6 +178,7 @@ const updateEmailHistory = asyncHandler(async (req: Request, res: Response) => {
     emailId,
     modification,
     user: req.user,
+    workspaceId: (req as any).workspaceId,
     images,
   });
 
@@ -213,6 +218,7 @@ const deleteEmail = asyncHandler(async (req: Request, res: Response) => {
   await deleteEmailService({
     emailId,
     userId: req.user!._id,
+    workspaceId: (req as any).workspaceId,
   });
 
   return res.status(200).json({
@@ -234,6 +240,7 @@ const getEmailById = asyncHandler(async (req: Request, res: Response) => {
   const email = await getEmailByIdService({
     emailId,
     userId: req.user!._id,
+    workspaceId: (req as any).workspaceId,
   });
 
   return res.status(200).json({
@@ -256,6 +263,7 @@ const markEmailSent = asyncHandler(async (req: Request, res: Response) => {
   const email = await markEmailSentService({
     emailId,
     userId: req.user!._id,
+    workspaceId: (req as any).workspaceId,
   });
 
   return res.status(200).json({
@@ -278,6 +286,7 @@ const unmarkEmailSent = asyncHandler(async (req: Request, res: Response) => {
   const email = await unmarkEmailSentService({
     emailId,
     userId: req.user!._id,
+    workspaceId: (req as any).workspaceId,
   });
 
   return res.status(200).json({
@@ -305,6 +314,7 @@ const startBatchJob = asyncHandler(async (req: Request, res: Response) => {
     purpose,
     tone,
     user: req.user,
+    workspaceId: (req as any).workspaceId,
   });
 
   return res.status(201).json({
@@ -333,6 +343,7 @@ const getBatchJobStatus = asyncHandler(async (req: Request, res: Response) => {
   const job = await getBatchJobStatusService({
     jobId,
     userId: req.user!._id,
+    workspaceId: (req as any).workspaceId,
   });
 
   return res.status(200).json({
@@ -357,6 +368,7 @@ const getBatchJobs = asyncHandler(async (req: Request, res: Response) => {
 
   const { jobs, hasMore } = await getBatchJobsService({
     userId: req.user!._id,
+    workspaceId: (req as any).workspaceId,
     limit: limitNum,
     page: pageNum,
   });
@@ -386,6 +398,7 @@ const deleteBatchJob = asyncHandler(async (req: Request, res: Response) => {
   await deleteBatchJobService({
     jobId,
     userId: req.user!._id,
+    workspaceId: (req as any).workspaceId,
   });
 
   return res.status(200).json({
@@ -413,6 +426,7 @@ const sendGeneratedEmail = asyncHandler(async (req: Request, res: Response) => {
   const emailRecord = await getEmailByIdService({
     emailId,
     userId: req.user!._id,
+    workspaceId: (req as any).workspaceId,
   });
   if (!emailRecord) {
     throw new ApiError(404, "Email not found");
@@ -421,10 +435,11 @@ const sendGeneratedEmail = asyncHandler(async (req: Request, res: Response) => {
   // Determine target mailbox
   let targetMailboxId = mailboxId;
   if (!targetMailboxId) {
+    const workspaceId = (req as any).workspaceId;
     const defaultMailbox = await Mailbox.findOne({
-      userId: req.user!._id,
+      ...(workspaceId ? { workspaceId } : { userId: req.user!._id }),
       status: "active",
-    }).sort({ isDefault: -1, createdAt: -1 });
+    }).sort({ isDefault: -1, createdAt: 1 });
 
     if (!defaultMailbox) {
       throw new ApiError(

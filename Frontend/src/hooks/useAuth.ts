@@ -38,9 +38,6 @@ export function useLogin() {
         dispatch(login(user));
         hydrateSession(user);
       }
-      if (data?.data?.accessToken) {
-        localStorage.setItem("token", JSON.stringify(data.data.accessToken));
-      }
     },
   });
 }
@@ -60,9 +57,6 @@ export function useRegister() {
       if (user) {
         dispatch(login(user));
         hydrateSession(user);
-      }
-      if (data?.data?.accessToken) {
-        localStorage.setItem("token", JSON.stringify(data.data.accessToken));
       }
     },
   });
@@ -86,9 +80,6 @@ export function useGoogleLogin() {
         if (user) {
           dispatch(login(user));
           hydrateSession(user);
-        }
-        if (data.token) {
-          localStorage.setItem("token", JSON.stringify(data.token));
         }
       }
     },

@@ -44,16 +44,18 @@ const verifyGoogleToken = async (req: Request, res: Response) => {
       });
     }
     
-    const { accessToken } = await generateAccessAndRefreshTokens(user?._id);
+    const { accessToken, refreshToken } = await generateAccessAndRefreshTokens(user?._id);
+
+    const safeUser = await UserModel.findById(user._id).select("-password -refreshToken");
 
     const options = getCookieOptions();
 
     return res.status(200)
       .cookie("accessToken", accessToken, options)
+      .cookie("refreshToken", refreshToken, options)
       .json({
         success: true,
-        token: accessToken,
-        data: { user }
+        data: { user: safeUser }
       });
   } catch (error) {
     console.error("Google Auth Error:", error);

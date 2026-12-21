@@ -1,5 +1,8 @@
 import { MailboxCredential } from "../models/MailboxCredential.model.js";
-import { encryptCredential, decryptCredential } from "../utils/encryption.js";
+import {
+  encryptCredential,
+  decryptCredentialWithMeta,
+} from "../utils/encryption.js";
 import { ApiError } from "../utils/ApiError.js";
 
 export interface SaveMailboxCredentialsParams {
@@ -71,11 +74,33 @@ export async function getDecryptedMailboxCredentials(
   }
 
   try {
-    const decrypted = decryptCredential({
+    const { data: decrypted, usedLegacyKey } = decryptCredentialWithMeta({
       encryptedData: record.encryptedData,
       iv: record.iv,
       authTag: record.authTag,
     });
+
+    // Lazily re-encrypt legacy credentials with ENCRYPTION_KEY
+    if (usedLegacyKey && process.env.ENCRYPTION_KEY?.trim()) {
+      try {
+        const reEncrypted = encryptCredential(decrypted);
+        await MailboxCredential.updateOne(
+          { _id: record._id },
+          {
+            encryptedData: reEncrypted.encryptedData,
+            iv: reEncrypted.iv,
+            authTag: reEncrypted.authTag,
+            algorithm: reEncrypted.algorithm,
+            keyVersion: reEncrypted.keyVersion,
+          }
+        );
+      } catch (reEncErr) {
+        console.warn(
+          `[Encryption Migration] Could not re-encrypt mailbox ${mailboxId}:`,
+          reEncErr
+        );
+      }
+    }
 
     return {
       provider: record.provider,
