@@ -60,6 +60,7 @@ export interface InboundEmail {
   messageId: string;
   inReplyTo?: string;
   references?: string[];
+  threadId?: string | null;
   from: {
     name?: string;
     email: string;

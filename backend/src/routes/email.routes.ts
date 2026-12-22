@@ -20,6 +20,7 @@ import {
   getLeadAIContext,
   generateContextualEmail,
   batchGenerateContextualEmails,
+  getConversationDrafts,
 } from "../controllers/email.controller.js";
 import { uploadImage, handleMulterError } from "../middlewares/upload.middleware.js";
 
@@ -30,7 +31,10 @@ router.use(verifyJWT, workspaceMiddleware);
 router.route("/generate-email").post(uploadImage, handleMulterError, generateEmail);
 
 router.route("/ai-context/:leadId").get(getLeadAIContext);
+router.route("/ai-drafts").get(getConversationDrafts);
+
 router.route("/ai-contextual-generate").post(generateContextualEmail);
+
 router.route("/ai-batch-contextual-generate").post(batchGenerateContextualEmails);
 
 router.route("/generate-batch").post(generateBatchEmails);

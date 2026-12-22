@@ -13,6 +13,7 @@ import {
   refreshMicrosoftTokens,
 } from "./mailboxOAuth.service.js";
 import { processInboundEmailService } from "./inboundEmail.service.js";
+import { emitInboundReplyEvent } from "./inboundEvents.service.js";
 import { ImapFlow } from "imapflow";
 import { simpleParser } from "mailparser";
 
@@ -995,6 +996,14 @@ export async function syncAllActiveMailboxesService(
       const res = await syncMailboxRepliesService(mailbox._id);
       results.push(res);
       totalNewReplies += res.newRepliesCount;
+
+      if (res.newRepliesCount > 0) {
+        emitInboundReplyEvent(String(mailbox.workspaceId), {
+          newRepliesCount: res.newRepliesCount,
+          mailboxId: res.mailboxId,
+          source: "poller",
+        });
+      }
 
       if (res.requiresReauth) {
         reauthRequired.push({

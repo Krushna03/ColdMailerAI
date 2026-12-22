@@ -53,8 +53,13 @@ import {
   useReclassifyReply,
   useSimulateReply,
   useSyncInboundReplies,
+  useInboundRealtimeEvents,
+  useSilentInboundSync,
+  useThreadSentEmails,
+  ThreadSentMessage,
 } from "../hooks/useInbound";
 import { useLeads } from "../hooks/useLeads";
+import { useConversationAIDrafts } from "../hooks/useAIIntelligence";
 import { InboundEmail, ReplyCategory } from "../types/inbound";
 import { ContextualAIGeneratorModal } from "../components/email/ContextualAIGeneratorModal";
 
@@ -144,19 +149,38 @@ const cleanQuoteMarkers = (text: string) => {
     .join("\n");
 };
 
+// Helper to strip injected unsubscribe footers and long tracking URLs from display
+const stripTrackingAndUnsubscribe = (text: string) => {
+  if (!text) return "";
+  return text
+    .replace(
+      /(?:\r?\n)*If you no longer wish to receive these emails,\s*you can unsubscribe[\s\S]*?(?:<\/?https?:\/\/[^\s>]+>?|https?:\/\/\S+)[.\s]*/gi,
+      ""
+    )
+    .replace(
+      /(?:\r?\n)*<?https?:\/\/[^\s>]*\/api\/v1\/track\/(?:click|open|unsubscribe)[^\s>]*>?[.\s]*/gi,
+      ""
+    )
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+};
+
 // Helper to separate new response from quoted thread
 const splitEmailThread = (body: string) => {
   if (!body) return { mainText: "", quotedText: "" };
-  const quotePattern = /(?:\r?\n\r?\n|\r?\n)(?:On\s+.+?(?:wrote|wrote\s*:)|-{2,}\s*Original Message\s*-{2,}|>{1,}\s*)/i;
-  const matchIndex = body.search(quotePattern);
-  if (matchIndex > 0) {
-    const rawQuoted = body.slice(matchIndex).trim();
+  // Match Gmail/Outlook quote headers even when "wrote:" wraps onto the next line
+  const quotePattern =
+    /(?:\r?\n\r?\n|\r?\n)(?:On\s+[\s\S]{10,220}?wrote\s*:|-{2,}\s*Original Message\s*-{2,}|>{1,}\s*)/i;
+  const match = body.match(quotePattern);
+  if (match && typeof match.index === "number" && match.index > 0) {
+    const mainText = stripTrackingAndUnsubscribe(body.slice(0, match.index));
+    const rawQuoted = body.slice(match.index + match[0].length).trim();
     return {
-      mainText: body.slice(0, matchIndex).trim(),
-      quotedText: cleanQuoteMarkers(rawQuoted),
+      mainText,
+      quotedText: stripTrackingAndUnsubscribe(cleanQuoteMarkers(rawQuoted)),
     };
   }
-  return { mainText: body, quotedText: "" };
+  return { mainText: stripTrackingAndUnsubscribe(body), quotedText: "" };
 };
 
 type FilterTab = "all" | "unread" | "opportunities" | "objections";
@@ -222,22 +246,214 @@ export default function InboxReplies() {
   const reclassifyMutation = useReclassifyReply();
   const simulateMutation = useSimulateReply();
   const syncRepliesMutation = useSyncInboundReplies();
+  const silentSyncMutation = useSilentInboundSync();
+
+  // Real-time SSE updates when push webhook or backend poller detects a reply
+  useInboundRealtimeEvents(true);
+
+  // Auto-sync on Inbox open + every 20s while tab stays open/visible
+  useEffect(() => {
+    let lastSyncAt = 0;
+    const MIN_GAP_MS = 15_000;
+
+    const triggerSilentSync = () => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      const now = Date.now();
+      if (now - lastSyncAt < MIN_GAP_MS) return;
+      lastSyncAt = now;
+      silentSyncMutation.mutate();
+    };
+
+    triggerSilentSync();
+    const intervalId = setInterval(triggerSilentSync, 20_000);
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        triggerSilentSync();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
+    return () => {
+      clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, []);
 
   const inboundEmails = inboundData?.inboundEmails || [];
 
-  // Pick first email by default if none selected
-  const activeEmail =
-    inboundEmails.find((e) => e._id === selectedEmailId) ||
-    inboundEmails[0] ||
+  // Group replies into single Gmail-style conversation threads
+  const conversationThreads = useMemo(() => {
+    const normalizeSubject = (subject?: string) =>
+      (subject || "")
+        .replace(/^(re|fwd|fw):\s*/gi, "")
+        .replace(/^(re|fwd|fw):\s*/gi, "")
+        .trim()
+        .toLowerCase();
+
+    const getGroupKey = (email: InboundEmail) => {
+      if (email.threadId) return `thread:${email.threadId}`;
+      const participant =
+        email.leadId?._id || (email.from?.email || "unknown").toLowerCase().trim();
+      const subj = normalizeSubject(email.subject) || email._id;
+      return `conv:${participant}:${subj}`;
+    };
+
+    const map = new Map<string, InboundEmail[]>();
+    for (const email of inboundEmails) {
+      const key = getGroupKey(email);
+      const list = map.get(key) || [];
+      list.push(email);
+      map.set(key, list);
+    }
+
+    return Array.from(map.entries())
+      .map(([key, msgs]) => {
+        const chronological = [...msgs].sort(
+          (a, b) => new Date(a.receivedAt).getTime() - new Date(b.receivedAt).getTime()
+        );
+        const latestEmail = chronological[chronological.length - 1];
+        const unreadMessages = chronological.filter((m) => !m.isRead);
+        return {
+          key,
+          messages: chronological,
+          latestEmail,
+          hasUnread: unreadMessages.length > 0,
+          unreadCount: unreadMessages.length,
+        };
+      })
+      .sort(
+        (a, b) =>
+          new Date(b.latestEmail.receivedAt).getTime() -
+          new Date(a.latestEmail.receivedAt).getTime()
+      );
+  }, [inboundEmails]);
+
+  // Pick matching thread or first thread by default
+  const activeThread =
+    conversationThreads.find(
+      (t) =>
+        t.latestEmail._id === selectedEmailId ||
+        t.messages.some((m) => m._id === selectedEmailId)
+    ) ||
+    conversationThreads[0] ||
     null;
 
-  const handleSelectEmail = (email: InboundEmail) => {
-    setSelectedEmailId(email._id);
+  const activeEmail = activeThread?.latestEmail || null;
+
+  const activeConversationKey = activeThread?.key;
+
+  const activeLeadId =
+    typeof activeEmail?.leadId === "string"
+      ? activeEmail.leadId
+      : activeEmail?.leadId?._id;
+
+  const { data: activeConversationDrafts = [] } = useConversationAIDrafts(activeConversationKey);
+  const { data: sentThreadEmails = [] } = useThreadSentEmails(activeLeadId);
+
+  const combinedTimeline = useMemo(() => {
+    if (!activeThread) return [];
+    const normSubj = (s?: string) =>
+      (s || "")
+        .replace(/^(re|fwd|fw):\s*/gi, "")
+        .replace(/^(re|fwd|fw):\s*/gi, "")
+        .trim()
+        .toLowerCase();
+
+    const activeNormSubject = normSubj(activeThread.latestEmail.subject);
+    const threadSendJobIds = new Set(
+      activeThread.messages.map((m) => m.sendJobId).filter(Boolean)
+    );
+    const threadEmailIds = new Set(
+      activeThread.messages.map((m) => m.emailId).filter(Boolean)
+    );
+
+    const matchingSent = sentThreadEmails
+      .filter((sent) => {
+        if (sent.sendJobId && threadSendJobIds.has(sent.sendJobId)) return true;
+        if (sent.emailId && threadEmailIds.has(sent.emailId)) return true;
+        const sentNorm = normSubj(sent.subject);
+        if (!activeNormSubject || !sentNorm || sent.subject === "(No Subject)") return true;
+        return sentNorm === activeNormSubject;
+      })
+      .map((s) => ({ ...s }));
+
+    // Fallback: extract quoted initial email body from the reply if sent entry is empty or missing
+    const firstQuoted = activeThread.messages
+      .map((m) => splitEmailThread(m.bodyText || "").quotedText)
+      .find((q) => Boolean(q && q.trim()));
+
+    const cleanSubject =
+      activeThread.latestEmail.subject?.replace(/^(re|fwd|fw):\s*/gi, "").trim() ||
+      "(No Subject)";
+
+    const populatedSent: ThreadSentMessage[] = [];
+    let usedQuotedFallback = false;
+
+    for (const s of matchingSent) {
+      if (s.bodyText && s.bodyText.trim()) {
+        populatedSent.push(s);
+      } else if (firstQuoted && !usedQuotedFallback) {
+        usedQuotedFallback = true;
+        populatedSent.push({
+          ...s,
+          subject: s.subject && s.subject !== "(No Subject)" ? s.subject : cleanSubject,
+          bodyText: firstQuoted,
+        });
+      }
+    }
+
+    if (populatedSent.length === 0 && firstQuoted) {
+      const earliestInboundTime = new Date(activeThread.messages[0].receivedAt).getTime();
+      populatedSent.push({
+        _id: `quoted:${activeThread.key}`,
+        direction: "outbound",
+        source: "direct",
+        subject: cleanSubject,
+        bodyText: firstQuoted,
+        to: activeThread.messages[0].from.email || "",
+        from: {
+          name: "You",
+          email: activeThread.messages[0].to || "You",
+        },
+        sentAt: new Date(earliestInboundTime - 1000).toISOString(),
+      });
+    }
+
+    type TimelineEntry =
+      | { kind: "inbound"; timestamp: string; item: InboundEmail }
+      | { kind: "outbound"; timestamp: string; item: ThreadSentMessage };
+
+    const entries: TimelineEntry[] = [
+      ...activeThread.messages.map((m) => ({
+        kind: "inbound" as const,
+        timestamp: m.receivedAt,
+        item: m,
+      })),
+      ...populatedSent.map((s) => ({
+        kind: "outbound" as const,
+        timestamp: s.sentAt,
+        item: s,
+      })),
+    ];
+
+    entries.sort(
+      (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
+    );
+    return entries;
+  }, [activeThread, sentThreadEmails]);
+
+  const [expandedMessageIds, setExpandedMessageIds] = useState<Record<string, boolean>>({});
+
+  const handleSelectThread = (thread: (typeof conversationThreads)[number]) => {
+    setSelectedEmailId(thread.latestEmail._id);
+    setExpandedMessageIds({});
     setShowQuotedThread(false);
     setShowSummaryCard(true);
     setCopiedBody(false);
-    if (!email.isRead) {
-      markReadMutation.mutate({ id: email._id, isRead: true });
+    for (const msg of thread.messages) {
+      if (!msg.isRead) {
+        markReadMutation.mutate({ id: msg._id, isRead: true });
+      }
     }
   };
 
@@ -278,11 +494,6 @@ export default function InboxReplies() {
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-white sm:text-2xl flex items-center gap-2.5">
             <span>Inbox & Replies</span>
-            {Boolean(stats?.unreadCount) && (
-              <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium bg-brand text-white font-mono tabular-nums">
-                {stats?.unreadCount} new
-              </span>
-            )}
           </h1>
           <p className="mt-1 max-w-xl text-sm text-gray-400">
             See who replied, understand their intent, and draft AI-assisted follow-ups.
@@ -322,14 +533,16 @@ export default function InboxReplies() {
             {syncRepliesMutation.isPending ? "Syncing..." : "Sync Replies"}
           </Button>
 
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => setSimulateModalOpen(true)}
-            className="h-8 px-3.5 text-xs sm:text-[13px] font-semibold rounded-md bg-brand text-white hover:bg-brand-400 transition shadow-none"
-          >
-            Test Incoming Reply
-          </Button>
+          {!((stats?.total ?? 0) > 0 || inboundEmails.length > 0) && (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setSimulateModalOpen(true)}
+              className="h-8 px-3.5 text-xs sm:text-[13px] font-semibold rounded-md bg-brand text-white hover:bg-brand-400 transition shadow-none"
+            >
+              Test Incoming Reply
+            </Button>
+          )}
         </div>
       </section>
 
@@ -451,7 +664,7 @@ export default function InboxReplies() {
         <div className="lg:col-span-4 rounded-lg border border-white/10 bg-surface-900 flex flex-col overflow-hidden shadow-none h-full min-h-0">
           <div className="p-3.5 border-b border-white/10 flex items-center justify-between bg-surface-950 shrink-0">
             <span className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">
-              Reply Queue ({inboundEmails.length})
+              Conversations ({conversationThreads.length})
             </span>
             {isEmailsFetching && <Loader2 className="h-3.5 w-3.5 animate-spin text-brand" />}
           </div>
@@ -471,7 +684,7 @@ export default function InboxReplies() {
                   </div>
                 ))}
               </div>
-            ) : inboundEmails.length === 0 ? (
+            ) : conversationThreads.length === 0 ? (
               <div className="p-10 text-center text-gray-400">
                 <Inbox className="h-8 w-8 text-gray-400 mx-auto mb-2" />
                 <p className="text-xs font-semibold text-white">No replies found</p>
@@ -488,10 +701,11 @@ export default function InboxReplies() {
                 </Button>
               </div>
             ) : (
-              inboundEmails.map((email) => {
+              conversationThreads.map((thread) => {
+                const email = thread.latestEmail;
                 const config =
                   CATEGORY_CONFIG[email.classification?.category] || CATEGORY_CONFIG.unknown;
-                const isSelected = activeEmail?._id === email._id;
+                const isSelected = activeThread?.key === thread.key;
                 const companyName =
                   typeof email.leadId?.company === "object"
                     ? email.leadId.company?.name
@@ -499,36 +713,48 @@ export default function InboxReplies() {
 
                 return (
                   <div
-                    key={email._id}
-                    onClick={() => handleSelectEmail(email)}
+                    key={thread.key}
+                    onClick={() => handleSelectThread(thread)}
                     className={`p-3.5 cursor-pointer transition-colors border-l-2 relative ${
                       isSelected
                         ? "bg-white/5 border-brand"
                         : "border-transparent hover:bg-white/[0.03]"
                     }`}
                   >
-                    {/* Top Row: Sender + Company + Timestamp */}
+                    {/* Top Row: Sender + Company + Thread Count + Timestamp + Unread Dot */}
                     <div className="flex items-center justify-between gap-2 mb-1">
                       <div className="flex items-center gap-1.5 min-w-0">
-                        {!email.isRead && (
-                          <span className="h-1.5 w-1.5 rounded-full bg-brand shrink-0" />
-                        )}
                         <span
                           className={`text-xs truncate ${
-                            email.isRead ? "text-gray-300 font-medium" : "text-white font-semibold"
+                            !thread.hasUnread
+                              ? "text-gray-300 font-medium"
+                              : "text-white font-semibold"
                           }`}
                         >
                           {email.from.name || email.from.email}
                         </span>
+                        {thread.messages.length > 1 && (
+                          <span className="text-[10px] font-mono text-gray-400 shrink-0">
+                            ({thread.messages.length})
+                          </span>
+                        )}
                         {companyName && (
                           <span className="text-[10px] text-gray-400 truncate max-w-[110px] hidden sm:inline">
                             · {companyName}
                           </span>
                         )}
                       </div>
-                      <span className="text-[10px] text-gray-400 whitespace-nowrap font-mono tabular-nums shrink-0">
-                        {formatInboundDate(email.receivedAt)}
-                      </span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="text-[10px] text-gray-400 whitespace-nowrap font-mono tabular-nums">
+                          {formatInboundDate(email.receivedAt)}
+                        </span>
+                        {thread.hasUnread && (
+                          <span
+                            title="New unread reply"
+                            className="h-2 w-2 rounded-full bg-brand shrink-0 -mt-1"
+                          />
+                        )}
+                      </div>
                     </div>
 
                     {/* Middle Row: Subject Line */}
@@ -542,7 +768,9 @@ export default function InboxReplies() {
 
                     {/* Snippet Row */}
                     <p className="text-[11px] text-gray-400 truncate leading-relaxed">
-                      {email.bodyText || "No preview text"}
+                      {splitEmailThread(email.bodyText || "").mainText ||
+                        email.bodyText ||
+                        "No preview text"}
                     </p>
 
                     {/* Bottom Metadata: Status Pill + Sequence Tag */}
@@ -578,11 +806,8 @@ export default function InboxReplies() {
                     <span className="text-xs sm:text-[13px] font-semibold text-white truncate">
                       {activeEmail.from.name || activeEmail.from.email}
                     </span>
-                    <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[8px] font-semibold bg-brand/20 text-brand-300 border border-brand/30 uppercase tracking-wide">
-                      REPLIED
-                    </span>
                     <span
-                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium border ${
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-medium border ${
                         CATEGORY_CONFIG[activeEmail.classification?.category]?.badgeClass || "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
                       }`}
                     >
@@ -615,7 +840,7 @@ export default function InboxReplies() {
                     className="h-7 px-2.5 text-[11px] font-semibold rounded-md bg-brand text-white hover:bg-brand-400 transition shadow-none inline-flex items-center gap-1.5"
                   >
                     <Sparkles className="h-3 w-3" />
-                    Draft AI Reply
+                    {activeConversationDrafts.length > 0 ? "View AI Reply" : "Draft AI Reply"}
                   </Button>
 
                   <Button
@@ -644,7 +869,7 @@ export default function InboxReplies() {
                     >
                       <Link to={`/dashboard/leads/${activeEmail.leadId._id}`}>
                         <User className="h-3 w-3 text-gray-400" />
-                        Contact Profile
+                        Profile
                       </Link>
                     </Button>
                   )}
@@ -667,12 +892,12 @@ export default function InboxReplies() {
 
               {/* Scrollable Content: Summary Card + Message Card */}
               <div className="flex-1 min-h-0 p-2 space-y-3 overflow-y-auto custom-scroll">
-                {/* Summary Card with special dark-purple glow/background */}
+                {/* Summary Card */}
                 {showSummaryCard && activeEmail.classification?.summary && (
-                  <div className="rounded-md border border-purple-500/30 bg-[#16122d] p-3 text-white shadow-sm space-y-2">
+                  <div className="rounded-lg border border-brand/20 bg-brand/5 p-3 text-white shadow-none space-y-2">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-1.5">
-                        <Sparkles className="h-3.5 w-3.5 text-purple-400 shrink-0" />
+                        <Sparkles className="h-3.5 w-3.5 text-brand-300 shrink-0" />
                         <h3 className="text-xs font-semibold text-white tracking-tight">Summary</h3>
                       </div>
                       <button
@@ -690,7 +915,7 @@ export default function InboxReplies() {
                     </p>
 
                     {activeEmail.classification?.suggestedAction && (
-                      <div className="flex items-center gap-2 rounded-lg bg-black/30 border border-purple-500/20 px-2 py-1.5 text-[11px]">
+                      <div className="flex items-center gap-2 rounded-md bg-surface-900 border border-white/10 px-2.5 py-1.5 text-[11px]">
                         <Lightbulb className="h-3 w-3 text-amber-400 shrink-0" />
                         <div className="flex items-center gap-1.5 min-w-0 truncate">
                           <span className="font-semibold text-white shrink-0 text-[10px]">
@@ -705,82 +930,131 @@ export default function InboxReplies() {
                   </div>
                 )}
 
-                {/* Message Reading Card */}
-                <div className="rounded-xl border border-white/10 bg-surface-950/60 p-4 space-y-3">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-white/10">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="min-w-0">
-                        <h2 className="text-xs sm:text-[13px] font-semibold text-white tracking-tight truncate">
-                          {activeEmail.subject || "(No Subject)"}
-                        </h2>
-                        <div className="flex items-center gap-2 text-[11px] text-gray-400 mt-0.5 truncate flex-wrap">
-                          <span className="truncate">
-                            From:{" "}
-                            <span className="text-gray-300 font-normal">
-                              {activeEmail.from.name
-                                ? `${activeEmail.from.name} <${activeEmail.from.email}>`
-                                : activeEmail.from.email}
-                            </span>
-                          </span>
-                          <span className="text-gray-600">|</span>
-                          <span className="truncate">
-                            To: <span className="text-gray-300 font-normal">{activeEmail.to}</span>
-                          </span>
-                        </div>
-                      </div>
-                    </div>
+                {/* Gmail-Style Two-Way Chronological Conversation Thread (Sent + Replies) */}
+                <div className="space-y-2.5">
+                  {combinedTimeline.map((entry, idx, arr) => {
+                    const msg = entry.item;
+                    const isOutbound = entry.kind === "outbound";
+                    const isLatestMsg = idx === arr.length - 1;
+                    const isExpanded = isLatestMsg || Boolean(expandedMessageIds[msg._id]);
+                    const { mainText, quotedText } = splitEmailThread(msg.bodyText || "");
+                    const senderLabel = isOutbound
+                      ? msg.from?.name || "You"
+                      : msg.from.name || msg.from.email;
 
-                    <div className="flex items-start gap-1.5 text-right shrink-0">
-                      <Calendar className="h-3.5 w-3.5 text-gray-400 mt-0.5 shrink-0" />
-                      <div className="text-left">
-                        <div className="text-[10px] text-gray-400 leading-tight">Received:</div>
-                        <div className="text-[11px] text-white font-mono leading-tight">
-                          {new Date(activeEmail.receivedAt).toLocaleString([], {
-                            month: "short",
-                            day: "numeric",
-                            year: "numeric",
-                            hour: "numeric",
-                            minute: "2-digit",
-                          })}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {(() => {
-                    const { mainText, quotedText } = splitEmailThread(activeEmail.bodyText || "");
-                    return (
-                      <div className="space-y-3 pt-0.5">
-                        <div className="text-xs text-gray-200 leading-relaxed font-sans whitespace-pre-wrap text-pretty">
-                          {mainText || activeEmail.bodyText || "No text content available."}
-                        </div>
-
-                        {quotedText && (
-                          <div className="pt-0.5">
-                            <button
-                              type="button"
-                              aria-expanded={showQuotedThread}
-                              aria-label={showQuotedThread ? "Hide quoted message history" : "Show quoted message history"}
-                              onClick={() => setShowQuotedThread(!showQuotedThread)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-[10px] font-medium text-gray-300 hover:text-white bg-white/5 hover:bg-white/10 border border-white/10 transition-colors"
-                            >
-                              <ChevronDown
-                                className={`h-3 w-3 transition-transform ${
-                                  showQuotedThread ? "rotate-180" : ""
-                                }`}
-                              />
-                              <span>{showQuotedThread ? "Hide quoted history" : "Show quoted history"}</span>
-                            </button>
-                            {showQuotedThread && (
-                              <div className="mt-2 pl-3 border-l-2 border-white/20 text-[11px] text-gray-400 font-sans leading-relaxed whitespace-pre-wrap bg-white/[0.02] py-1.5 rounded-r text-pretty">
-                                {quotedText}
-                              </div>
+                    if (!isExpanded) {
+                      return (
+                        <button
+                          key={msg._id}
+                          type="button"
+                          onClick={() =>
+                            setExpandedMessageIds((prev) => ({ ...prev, [msg._id]: true }))
+                          }
+                          className={`w-full text-left rounded-lg border px-4 py-2.5 flex items-center justify-between gap-3 transition-colors ${
+                            isOutbound
+                              ? "border-brand/25 bg-brand/5 hover:bg-brand/10"
+                              : "border-white/10 bg-surface-950 hover:bg-white/5"
+                          }`}
+                        >
+                          <div className="min-w-0 flex items-center gap-2">
+                            {isOutbound && (
+                              <span className="inline-flex items-center rounded-full bg-brand/15 px-1.5 py-0.5 text-[9px] font-semibold text-brand-300 uppercase shrink-0">
+                                Sent
+                              </span>
                             )}
+                            <span className="text-xs font-medium text-white shrink-0">
+                              {senderLabel}
+                            </span>
+                            <span className="text-[11px] text-gray-400 truncate">
+                              {mainText || msg.bodyText || "No preview text"}
+                            </span>
                           </div>
-                        )}
+                          <span className="text-[10px] font-mono text-gray-400 shrink-0">
+                            {formatInboundDate(entry.timestamp)}
+                          </span>
+                        </button>
+                      );
+                    }
+
+                    return (
+                      <div
+                        key={msg._id}
+                        className={`rounded-lg border p-4 space-y-3 ${
+                          isOutbound
+                            ? "border-brand/25 bg-brand/5"
+                            : "border-white/10 bg-surface-950"
+                        }`}
+                      >
+                        <div
+                          onClick={() => {
+                            if (!isLatestMsg) {
+                              setExpandedMessageIds((prev) => ({ ...prev, [msg._id]: false }));
+                            }
+                          }}
+                          className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-white/10 ${
+                            !isLatestMsg ? "cursor-pointer" : ""
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2">
+                                {isOutbound && (
+                                  <span className="inline-flex items-center rounded-full bg-brand/15 border border-brand/25 px-2 py-0.5 text-[9px] font-semibold text-brand-300 uppercase shrink-0">
+                                    Sent
+                                  </span>
+                                )}
+                                <h2 className="text-xs sm:text-[13px] font-semibold text-white tracking-tight truncate">
+                                  {msg.subject || "(No Subject)"}
+                                </h2>
+                              </div>
+                              <div className="flex items-center gap-2 text-[11px] text-gray-400 mt-0.5 truncate flex-wrap">
+                                <span className="truncate">
+                                  From:{" "}
+                                  <span className="text-gray-300 font-normal">
+                                    {msg.from?.name && msg.from?.email && msg.from.name !== msg.from.email
+                                      ? `${msg.from.name} <${msg.from.email}>`
+                                      : msg.from?.email || msg.from?.name || "You"}
+                                  </span>
+                                </span>
+                                {msg.to && (
+                                  <>
+                                    <span className="text-gray-600">|</span>
+                                    <span className="truncate">
+                                      To: <span className="text-gray-300 font-normal">{msg.to}</span>
+                                    </span>
+                                  </>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex items-start gap-1.5 text-right shrink-0">
+                            <Calendar className="h-3.5 w-3.5 text-gray-400 mt-0.5 shrink-0" />
+                            <div className="text-left">
+                              <div className="text-[10px] text-gray-400 leading-tight">
+                                {isOutbound ? "Sent:" : "Received:"}
+                              </div>
+                              <div className="text-[11px] text-white font-mono leading-tight">
+                                {new Date(entry.timestamp).toLocaleString([], {
+                                  month: "short",
+                                  day: "numeric",
+                                  year: "numeric",
+                                  hour: "numeric",
+                                  minute: "2-digit",
+                                })}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="space-y-3 pt-0.5">
+                          <div className="text-xs text-gray-200 leading-relaxed font-sans whitespace-pre-wrap text-pretty">
+                            {mainText || msg.bodyText || "No text content available."}
+                          </div>
+                        </div>
                       </div>
                     );
-                  })()}
+                  })}
                 </div>
               </div>
 
@@ -970,6 +1244,7 @@ export default function InboxReplies() {
       <ContextualAIGeneratorModal
         open={aiReplyModalOpen}
         onOpenChange={setAiReplyModalOpen}
+        conversationKey={activeConversationKey}
         initialLeadId={
           typeof activeEmail?.leadId === "string"
             ? activeEmail.leadId

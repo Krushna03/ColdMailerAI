@@ -38,14 +38,17 @@ import { useLeads } from "../../hooks/useLeads";
 import {
   useLeadAIContext,
   useGenerateContextualEmail,
+  useConversationAIDrafts,
   GeneratedContextualResult,
 } from "../../hooks/useAIIntelligence";
 import { useMailboxes, useSendGeneratedEmail } from "../../hooks/useMailboxes";
+import { usePlanUsage } from "../../hooks/usePlanUsage";
 import { useToast } from "../../hooks/use-toast";
 
 export interface ContextualAIGeneratorModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  conversationKey?: string;
   initialLeadId?: string;
   onSelectGeneratedEmail?: (email: { subject: string; body: string }) => void;
   replyContext?: {
@@ -70,15 +73,16 @@ const TONE_OPTIONS = [
 ];
 
 const SEQUENCE_STEP_TYPES = [
-  { value: "cold_outreach", label: "Step 1 — Initial Cold Outreach" },
-  { value: "follow_up", label: "Step 2 — Gentle Bump & Reference" },
-  { value: "value_add", label: "Step 3 — Case Study / Metric Proof" },
-  { value: "breakup", label: "Step 4 — Clean Break-up / File Closing" },
+  { value: "cold_outreach", label: "Step 1: Initial Cold Outreach" },
+  { value: "follow_up", label: "Step 2: Gentle Bump & Reference" },
+  { value: "value_add", label: "Step 3: Case Study / Metric Proof" },
+  { value: "breakup", label: "Step 4: Clean Break-up / File Closing" },
 ];
 
 export function ContextualAIGeneratorModal({
   open,
   onOpenChange,
+  conversationKey,
   initialLeadId,
   onSelectGeneratedEmail,
   replyContext,
@@ -88,6 +92,10 @@ export function ContextualAIGeneratorModal({
   const [copiedSubject, setCopiedSubject] = useState(false);
   const [copiedBody, setCopiedBody] = useState(false);
   const [activeTab, setActiveTab] = useState<"form" | "result">("form");
+  const [selectedDraftIdx, setSelectedDraftIdx] = useState(0);
+  const [localDraftsByConv, setLocalDraftsByConv] = useState<
+    Record<string, GeneratedContextualResult[]>
+  >({});
 
   // Form State for AI Context
   const [leadName, setLeadName] = useState("");
@@ -106,7 +114,30 @@ export function ContextualAIGeneratorModal({
   const [stepOrder, setStepOrder] = useState(1);
   const [specialInstructions, setSpecialInstructions] = useState("");
 
-  const [generatedResult, setGeneratedResult] = useState<GeneratedContextualResult | null>(null);
+  const effectiveConversationKey =
+    conversationKey || (selectedLeadId ? `lead:${selectedLeadId}` : "__manual__");
+
+  const { data: persistedDrafts = [], isFetching: isDraftsFetching } =
+    useConversationAIDrafts(
+      effectiveConversationKey !== "__manual__" ? effectiveConversationKey : undefined,
+      open
+    );
+
+  // Merge local optimistic drafts + DB drafts for the active conversation (newest first)
+  const draftsForConversation: GeneratedContextualResult[] = (() => {
+    const localList = localDraftsByConv[effectiveConversationKey] || [];
+    const merged: GeneratedContextualResult[] = [...localList];
+    for (const dbItem of persistedDrafts) {
+      const exists = merged.some(
+        (d) => d.emailId && dbItem.emailId && String(d.emailId) === String(dbItem.emailId)
+      );
+      if (!exists) merged.push(dbItem);
+    }
+    return merged;
+  })();
+
+  const generatedResult =
+    draftsForConversation[selectedDraftIdx] || draftsForConversation[0] || null;
 
   // Load Leads for selection
   const { data: leadsData } = useLeads({});
@@ -117,30 +148,52 @@ export function ContextualAIGeneratorModal({
     stepOrder,
   });
 
+  // Reset conversation-scoped state when switching conversations or reopening modal
   useEffect(() => {
-    if (initialLeadId) {
-      setSelectedLeadId(initialLeadId);
-    }
-  }, [initialLeadId]);
+    if (!open) return;
+    setSelectedLeadId(initialLeadId || "");
+    setSelectedDraftIdx(0);
 
-  // When replyContext is provided (e.g. from Inbox Replies), pre-populate reply state
-  useEffect(() => {
+    // Reset lead/reply fields so previous conversation never leaks into current one
+    setLeadName(replyContext?.fromName || "");
+    setLeadEmail(replyContext?.fromEmail || "");
+    setLeadRole("");
+    setCompanyName(replyContext?.companyName || "");
+    setCompanyDomain("");
+    setCompanyIndustry("");
+
     if (replyContext) {
-      if (replyContext.fromName) setLeadName((prev) => prev || replyContext.fromName || "");
-      if (replyContext.fromEmail) setLeadEmail((prev) => prev || replyContext.fromEmail || "");
-      if (replyContext.companyName) setCompanyName((prev) => prev || replyContext.companyName || "");
-      if (replyContext.suggestedAction) {
-        setCampaignGoal(replyContext.suggestedAction);
-      } else if (replyContext.summary) {
-        setCampaignGoal(`Address: ${replyContext.summary}`);
-      }
-      if (replyContext.summary) {
-        setSpecialInstructions((prev) => prev || `Replying to prospect inquiry: "${replyContext.summary}"`);
-      }
+      setCampaignGoal(
+        replyContext.suggestedAction ||
+          (replyContext.summary
+            ? `Address: ${replyContext.summary}`
+            : "Book a 15-minute product walkthrough")
+      );
+      setSpecialInstructions(
+        replyContext.summary
+          ? `Replying to prospect inquiry: "${replyContext.summary}"`
+          : ""
+      );
       setStepType("follow_up");
       setStepOrder(2);
+    } else {
+      setCampaignGoal("Book a 15-minute product walkthrough");
+      setSpecialInstructions("");
+      setStepType("cold_outreach");
+      setStepOrder(1);
     }
-  }, [replyContext]);
+  }, [open, conversationKey, initialLeadId]);
+
+  // Default to latest saved draft tab when drafts load for this conversation
+  useEffect(() => {
+    if (!open) return;
+    if (draftsForConversation.length > 0) {
+      setSelectedDraftIdx(0);
+      setActiveTab("result");
+    } else {
+      setActiveTab("form");
+    }
+  }, [open, effectiveConversationKey, persistedDrafts.length]);
 
   // When context data loads, prefill the fields
   useEffect(() => {
@@ -171,10 +224,18 @@ export function ContextualAIGeneratorModal({
   }, [contextData]);
 
   const generateMutation = useGenerateContextualEmail();
+  const isGenerating = generateMutation.isPending;
+  const { planUsage } = usePlanUsage();
   const { data: mailboxesData } = useMailboxes();
   const sendEmailMutation = useSendGeneratedEmail();
   const mailboxes = mailboxesData || [];
   const [selectedMailboxId, setSelectedMailboxId] = useState<string>("");
+
+  const maxRegenerations: number | null =
+    (planUsage as any)?.capabilities?.maxRegenerationsPerEmail ?? null;
+  const regenerationsUsed = Math.max(0, draftsForConversation.length - 1);
+  const isRegenLimitReached =
+    maxRegenerations !== null && draftsForConversation.length >= 1 + maxRegenerations;
 
   const handleSendViaMailbox = async () => {
     if (!generatedResult?.emailId) {
@@ -224,7 +285,7 @@ export function ContextualAIGeneratorModal({
   };
 
   const handleGenerate = async () => {
-    if (!leadName) {
+    if (!selectedLeadId && !leadName.trim()) {
       toast({
         title: "Missing Information",
         description: "Please specify at least the prospect's name.",
@@ -248,6 +309,18 @@ export function ContextualAIGeneratorModal({
         },
         stepOrder,
         customInstructions: specialInstructions,
+        conversationKey:
+          effectiveConversationKey !== "__manual__" ? effectiveConversationKey : undefined,
+        ...(activeTab === "result" &&
+        generatedResult &&
+        !generatedResult.body?.includes("I'm designed specifically to assist with email generation")
+          ? {
+              previousDraft: {
+                subject: generatedResult.subject,
+                body: generatedResult.body,
+              },
+            }
+          : {}),
       };
 
       if (selectedLeadId) {
@@ -268,7 +341,11 @@ export function ContextualAIGeneratorModal({
       }
 
       const res = await generateMutation.mutateAsync(payload);
-      setGeneratedResult(res);
+      setLocalDraftsByConv((prev) => ({
+        ...prev,
+        [effectiveConversationKey]: [res, ...(prev[effectiveConversationKey] || [])],
+      }));
+      setSelectedDraftIdx(0);
       setActiveTab("result");
       toast({
         title: "Generated Successfully",
@@ -278,7 +355,7 @@ export function ContextualAIGeneratorModal({
     } catch (err: any) {
       toast({
         title: "Generation Failed",
-        description: err.message || "Failed to generate AI email.",
+        description: err.response?.data?.message || err.message || "Failed to generate AI email.",
         variant: "destructive",
       });
     }
@@ -296,31 +373,47 @@ export function ContextualAIGeneratorModal({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl max-h-[90dvh] overflow-hidden flex flex-col bg-surface-900 border border-white/10 text-white p-0 rounded-lg shadow-none">
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen && isGenerating) return;
+        onOpenChange(nextOpen);
+      }}
+    >
+      <DialogContent
+        onInteractOutside={(e) => {
+          if (isGenerating) e.preventDefault();
+        }}
+        onEscapeKeyDown={(e) => {
+          if (isGenerating) e.preventDefault();
+        }}
+        className={`max-w-4xl max-h-[90dvh] overflow-hidden flex flex-col gap-0 bg-surface-900 border border-white/10 text-white p-0 rounded-lg shadow-none ${
+          isGenerating
+            ? "[&>button[aria-label='Close']]:pointer-events-none [&>button[aria-label='Close']]:opacity-30"
+            : ""
+        }`}
+      >
         {/* Header */}
-        <DialogHeader className="border-b border-white/10 px-6 py-4 bg-surface-950/60">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <div>
-                <DialogTitle className="text-lg font-semibold text-white flex items-center gap-2 text-balance">
-                  <Sparkles className="h-4 w-4 text-brand-300" />
-                  <span>{replyContext ? "AI Reply Assistant" : "AI Email Generator"}</span>
-                </DialogTitle>
-                <DialogDescription className="text-xs text-gray-400 mt-0.5 text-pretty">
-                  {replyContext
-                    ? "Draft a personalized reply to your contact's message."
-                    : "Generate personalized emails using contact details, goals, and campaign context."}
-                </DialogDescription>
-              </div>
+        <DialogHeader className="border-b border-white/10 px-6 py-4 pr-12 bg-surface-950 text-left shrink-0">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="min-w-0">
+              <DialogTitle className="text-base sm:text-lg font-semibold text-white flex items-center gap-2 text-balance">
+                <span>{replyContext ? "AI Reply Assistant" : "AI Email Generator"}</span>
+              </DialogTitle>
+              <DialogDescription className="text-xs text-gray-400 mt-1 text-pretty">
+                {replyContext
+                  ? "Draft a personalized reply to your contact's message."
+                  : "Generate personalized emails using contact details, goals, and campaign context."}
+              </DialogDescription>
             </div>
 
             {generatedResult && (
-              <div className="flex items-center gap-1 bg-surface-950 p-1 rounded-md border border-white/10 text-xs mr-3">
+              <div className="inline-flex self-start sm:self-auto items-center gap-1 bg-surface-900 p-1 rounded-md border border-white/10 text-xs shrink-0">
                 <button
                   type="button"
+                  disabled={isGenerating}
                   onClick={() => setActiveTab("form")}
-                  className={`px-3 py-1 rounded-md font-medium transition-colors ${
+                  className={`px-3 py-1 rounded-md font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
                     activeTab === "form" ? "bg-brand text-white shadow-none" : "text-gray-400 hover:text-white"
                   }`}
                 >
@@ -328,12 +421,13 @@ export function ContextualAIGeneratorModal({
                 </button>
                 <button
                   type="button"
+                  disabled={isGenerating}
                   onClick={() => setActiveTab("result")}
-                  className={`px-3 py-1 rounded-md font-medium transition-colors ${
+                  className={`px-3 py-1 rounded-md font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
                     activeTab === "result" ? "bg-brand text-white shadow-none" : "text-gray-400 hover:text-white"
                   }`}
                 >
-                  Generated Copy
+                  Generated
                 </button>
               </div>
             )}
@@ -341,19 +435,21 @@ export function ContextualAIGeneratorModal({
         </DialogHeader>
 
         {/* Content Body */}
-        <div className="flex-1 overflow-y-auto px-6 py-1 custom-scroll">
+        <div className="flex-1 overflow-y-auto px-6 py-5 custom-scroll">
           {activeTab === "form" ? (
-            <div className="space-y-4">
+            <fieldset disabled={isGenerating} className="space-y-4 disabled:opacity-70">
               {/* Optional Reply Context Banner */}
               {replyContext && (
-                <div className="rounded-lg border border-brand/20 bg-brand/5 p-3 flex items-start gap-2.5 text-xs">
-                  <Sparkles className="h-4 w-4 text-brand-400 shrink-0 mt-0.5" />
-                  <div className="min-w-0">
+                <div className="rounded-lg border border-brand/25 bg-brand/5 p-3.5 flex items-start gap-3 text-xs">
+                  <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-brand/15 text-brand-300 mt-0.5">
+                    <MessageSquare className="h-3.5 w-3.5" />
+                  </span>
+                  <div className="min-w-0 flex-1">
                     <p className="font-semibold text-white truncate">
                       Replying to: <span className="text-gray-300 font-normal">{replyContext.subject || "Incoming Message"}</span>
                     </p>
                     {replyContext.summary && (
-                      <p className="text-[11px] text-gray-400 mt-0.5 line-clamp-2">
+                      <p className="text-xs text-gray-400 mt-1 line-clamp-2 leading-relaxed">
                         <span className="text-brand-300 font-medium">Prospect Message: </span>
                         {replyContext.summary}
                       </p>
@@ -363,10 +459,12 @@ export function ContextualAIGeneratorModal({
               )}
 
               {/* Prospect & Company Information */}
-              <div className="rounded-lg border border-white/10 bg-surface-950 p-4 space-y-3.5">
-                <div className="flex items-center justify-between">
+              <div className="rounded-lg border border-white/10 bg-surface-950 p-4 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-white/5 pb-3">
                   <div className="flex items-center gap-2">
-                    <User className="h-4 w-4 text-brand-400" />
+                    <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-white/5 border border-white/5 text-brand-300">
+                      <User className="h-3.5 w-3.5" />
+                    </span>
                     <h3 className="text-sm font-semibold text-white">
                       Contact &amp; Company Information
                     </h3>
@@ -374,16 +472,17 @@ export function ContextualAIGeneratorModal({
 
                   {leads.length > 0 && (
                     <div className="flex items-center gap-2">
-                      <span className="text-xs text-gray-400">Fill from Contact:</span>
+                      <span className="text-xs text-gray-400 shrink-0">Fill from Contact:</span>
                       <Select
-                        value={selectedLeadId}
-                        onValueChange={(val) => setSelectedLeadId(val)}
+                        disabled={isGenerating}
+                        value={selectedLeadId || "__manual__"}
+                        onValueChange={(val) => setSelectedLeadId(val === "__manual__" ? "" : val)}
                       >
-                        <SelectTrigger className="h-8 w-48 bg-surface-900 border-white/15 text-xs text-white">
+                        <SelectTrigger className="h-8 w-full sm:w-52 bg-surface-900 border-white/15 text-xs [&>span]:text-xs text-white rounded-md">
                           <SelectValue placeholder="Select contact..." />
                         </SelectTrigger>
                         <SelectContent className="bg-surface-900 border-white/10 text-white max-h-56">
-                          <SelectItem value="" className="text-xs">-- Manual Entry --</SelectItem>
+                          <SelectItem value="__manual__" className="text-xs">-- Manual Entry --</SelectItem>
                           {leads.map((l: any) => {
                             const companyName = (typeof l.company === "object" ? l.company?.name : l.company)?.toString().trim();
                             return (
@@ -399,7 +498,7 @@ export function ContextualAIGeneratorModal({
                 </div>
 
                 {isContextFetching && (
-                  <div className="flex items-center gap-2 text-xs text-brand-400 py-1">
+                  <div className="flex items-center gap-2 text-xs text-brand-300 py-1">
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     <span>Loading contact history &amp; campaign context...</span>
                   </div>
@@ -407,108 +506,110 @@ export function ContextualAIGeneratorModal({
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Contact Name *</label>
+                    <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Contact Name *</label>
                     <Input
                       value={leadName}
                       onChange={(e) => setLeadName(e.target.value)}
                       placeholder="e.g. Jane Doe"
-                      className="h-9 bg-surface-900 border-white/15 text-white text-xs rounded-md focus-visible:border-brand focus-visible:ring-1 focus-visible:ring-brand/20"
+                      className="h-9 bg-surface-900 border-white/15 text-white text-xs md:text-xs rounded-md focus-visible:border-brand focus-visible:ring-1 focus-visible:ring-brand/20"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Job Title / Role</label>
+                    <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Job Title / Role</label>
                     <Input
                       value={leadRole}
                       onChange={(e) => setLeadRole(e.target.value)}
                       placeholder="e.g. VP of Sales"
-                      className="h-9 bg-surface-900 border-white/15 text-white text-xs rounded-md focus-visible:border-brand focus-visible:ring-1 focus-visible:ring-brand/20"
+                      className="h-9 bg-surface-900 border-white/15 text-white text-xs md:text-xs rounded-md focus-visible:border-brand focus-visible:ring-1 focus-visible:ring-brand/20"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Contact Email</label>
+                    <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Contact Email</label>
                     <Input
                       value={leadEmail}
                       onChange={(e) => setLeadEmail(e.target.value)}
                       placeholder="e.g. jane@acmecorp.com"
-                      className="h-9 bg-surface-900 border-white/15 text-white text-xs rounded-md font-mono focus-visible:border-brand focus-visible:ring-1 focus-visible:ring-brand/20"
+                      className="h-9 bg-surface-900 border-white/15 text-white text-xs md:text-xs rounded-md font-mono focus-visible:border-brand focus-visible:ring-1 focus-visible:ring-brand/20"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Company Name</label>
+                    <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Company Name</label>
                     <Input
                       value={companyName}
                       onChange={(e) => setCompanyName(e.target.value)}
                       placeholder="e.g. Acme Corp"
-                      className="h-9 bg-surface-900 border-white/15 text-white text-xs rounded-md focus-visible:border-brand focus-visible:ring-1 focus-visible:ring-brand/20"
+                      className="h-9 bg-surface-900 border-white/15 text-white text-xs md:text-xs rounded-md focus-visible:border-brand focus-visible:ring-1 focus-visible:ring-brand/20"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Company Domain</label>
+                    <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Company Domain</label>
                     <Input
                       value={companyDomain}
                       onChange={(e) => setCompanyDomain(e.target.value)}
                       placeholder="e.g. acmecorp.com"
-                      className="h-9 bg-surface-900 border-white/15 text-white text-xs rounded-md font-mono focus-visible:border-brand focus-visible:ring-1 focus-visible:ring-brand/20"
+                      className="h-9 bg-surface-900 border-white/15 text-white text-xs md:text-xs rounded-md font-mono focus-visible:border-brand focus-visible:ring-1 focus-visible:ring-brand/20"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1">Industry</label>
+                    <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Industry</label>
                     <Input
                       value={companyIndustry}
                       onChange={(e) => setCompanyIndustry(e.target.value)}
                       placeholder="e.g. B2B SaaS"
-                      className="h-9 bg-surface-900 border-white/15 text-white text-xs rounded-md focus-visible:border-brand focus-visible:ring-1 focus-visible:ring-brand/20"
+                      className="h-9 bg-surface-900 border-white/15 text-white text-xs md:text-xs rounded-md focus-visible:border-brand focus-visible:ring-1 focus-visible:ring-brand/20"
                     />
                   </div>
                 </div>
               </div>
 
               {/* Outreach Objective & Tone */}
-              <div className="rounded-lg border border-white/10 bg-surface-950 p-4 space-y-3.5">
-                <div className="flex items-center gap-2">
-                  <Target className="h-4 w-4 text-brand-400" />
+              <div className="rounded-lg border border-white/10 bg-surface-950 p-4 space-y-4">
+                <div className="flex items-center gap-2 border-b border-white/5 pb-3">
+                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-white/5 border border-white/5 text-brand-300">
+                    <Target className="h-3.5 w-3.5" />
+                  </span>
                   <h3 className="text-sm font-semibold text-white">
-                    Outreach Objective & Tone
+                    Outreach Objective &amp; Tone
                   </h3>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">
+                    <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1.5">
                       Objective / Goal *
                     </label>
                     <Input
                       value={campaignGoal}
                       onChange={(e) => setCampaignGoal(e.target.value)}
                       placeholder="e.g. Schedule a 15-minute discovery call"
-                      className="h-9 bg-surface-900 border-white/15 text-white text-xs rounded-md focus-visible:border-brand focus-visible:ring-1 focus-visible:ring-brand/20"
+                      className="h-9 bg-surface-900 border-white/15 text-white text-xs md:text-xs rounded-md focus-visible:border-brand focus-visible:ring-1 focus-visible:ring-brand/20"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">
+                    <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1.5">
                       Call-to-Action (Single Ask)
                     </label>
                     <Input
                       value={callToAction}
                       onChange={(e) => setCallToAction(e.target.value)}
                       placeholder="e.g. Would you be open to a 10-minute chat this Thursday?"
-                      className="h-9 bg-surface-900 border-white/15 text-white text-xs rounded-md focus-visible:border-brand focus-visible:ring-1 focus-visible:ring-brand/20"
+                      className="h-9 bg-surface-900 border-white/15 text-white text-xs md:text-xs rounded-md focus-visible:border-brand focus-visible:ring-1 focus-visible:ring-brand/20"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">Email Tone</label>
-                  <Select value={tone} onValueChange={setTone}>
-                    <SelectTrigger className="h-9 bg-surface-900 border-white/15 text-xs text-white rounded-md">
+                  <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Email Tone</label>
+                  <Select disabled={isGenerating} value={tone} onValueChange={setTone}>
+                    <SelectTrigger className="h-9 bg-surface-900 border-white/15 text-xs [&>span]:text-xs text-white rounded-md">
                       <SelectValue placeholder="Select tone..." />
                     </SelectTrigger>
                     <SelectContent className="bg-surface-900 border-white/15 text-white">
                       {TONE_OPTIONS.map((t) => (
-                        <SelectItem key={t.value} value={t.value}>
+                        <SelectItem key={t.value} value={t.value} className="text-xs">
                           {t.label}
                         </SelectItem>
                       ))}
@@ -518,9 +619,11 @@ export function ContextualAIGeneratorModal({
               </div>
 
               {/* Sender Profile & Cadence Context */}
-              <div className="rounded-lg border border-white/10 bg-surface-950 p-4 space-y-3.5">
-                <div className="flex items-center gap-2">
-                  <Send className="h-4 w-4 text-brand-400" />
+              <div className="rounded-lg border border-white/10 bg-surface-950 p-4 space-y-4">
+                <div className="flex items-center gap-2 border-b border-white/5 pb-3">
+                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-white/5 border border-white/5 text-brand-300">
+                    <Send className="h-3.5 w-3.5" />
+                  </span>
                   <h3 className="text-sm font-semibold text-white">
                     Sender Details &amp; Campaign Step
                   </h3>
@@ -528,39 +631,40 @@ export function ContextualAIGeneratorModal({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">Sender Name</label>
+                    <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Sender Name</label>
                     <Input
                       value={senderName}
                       onChange={(e) => setSenderName(e.target.value)}
-                      className="h-9 bg-surface-900 border-white/15 text-white text-xs rounded-md focus-visible:border-brand focus-visible:ring-1 focus-visible:ring-brand/20"
+                      className="h-9 bg-surface-900 border-white/15 text-white text-xs md:text-xs rounded-md focus-visible:border-brand focus-visible:ring-1 focus-visible:ring-brand/20"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">Sender Company</label>
+                    <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Sender Company</label>
                     <Input
                       value={senderCompany}
                       onChange={(e) => setSenderCompany(e.target.value)}
-                      className="h-9 bg-surface-900 border-white/15 text-white text-xs rounded-md focus-visible:border-brand focus-visible:ring-1 focus-visible:ring-brand/20"
+                      className="h-9 bg-surface-900 border-white/15 text-white text-xs md:text-xs rounded-md focus-visible:border-brand focus-visible:ring-1 focus-visible:ring-brand/20"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">
+                  <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1.5">
                     Value Proposition / Pitch
                   </label>
                   <Input
                     value={senderValueProp}
                     onChange={(e) => setSenderValueProp(e.target.value)}
                     placeholder="What unique value do you deliver?"
-                    className="h-9 bg-surface-900 border-white/15 text-white text-xs rounded-md focus-visible:border-brand focus-visible:ring-1 focus-visible:ring-brand/20"
+                    className="h-9 bg-surface-900 border-white/15 text-white text-xs md:text-xs rounded-md focus-visible:border-brand focus-visible:ring-1 focus-visible:ring-brand/20"
                   />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">Campaign Step</label>
+                    <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1.5">Campaign Step</label>
                     <Select
+                      disabled={isGenerating}
                       value={stepType}
                       onValueChange={(val) => {
                         setStepType(val);
@@ -570,12 +674,12 @@ export function ContextualAIGeneratorModal({
                         else if (val === "breakup") setStepOrder(4);
                       }}
                     >
-                      <SelectTrigger className="h-9 bg-surface-900 border-white/15 text-xs text-white rounded-md">
+                      <SelectTrigger className="h-9 bg-surface-900 border-white/15 text-xs [&>span]:text-xs text-white rounded-md">
                         <SelectValue placeholder="Select campaign step..." />
                       </SelectTrigger>
                       <SelectContent className="bg-surface-900 border-white/15 text-white">
                         {SEQUENCE_STEP_TYPES.map((st) => (
-                          <SelectItem key={st.value} value={st.value}>
+                          <SelectItem key={st.value} value={st.value} className="text-xs">
                             {st.label}
                           </SelectItem>
                         ))}
@@ -584,42 +688,81 @@ export function ContextualAIGeneratorModal({
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">
+                    <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-1.5">
                       Custom Instructions (Optional)
                     </label>
                     <Input
                       value={specialInstructions}
                       onChange={(e) => setSpecialInstructions(e.target.value)}
                       placeholder="e.g. Reference their recent reply, pricing inquiry, or objection"
-                      className="h-9 bg-surface-900 border-white/15 text-white text-xs rounded-md focus-visible:border-brand focus-visible:ring-1 focus-visible:ring-brand/20"
+                      className="h-9 bg-surface-900 border-white/15 text-white text-xs md:text-xs rounded-md focus-visible:border-brand focus-visible:ring-1 focus-visible:ring-brand/20"
                     />
                   </div>
                 </div>
-
-                {/* Previous Conversation Pill */}
-                {contextData?.previousConversation?.history &&
-                  contextData.previousConversation.history.length > 0 && (
-                    <div className="rounded-md bg-surface-900 p-3 border border-white/10 text-xs space-y-1.5">
-                      <div className="flex items-center gap-1.5 text-gray-300 font-medium">
-                        <Clock className="h-3.5 w-3.5 text-brand" />
-                        <span>Previous Emails Found ({contextData.previousConversation.history.length})</span>
-                      </div>
-                      <div className="space-y-1">
-                        {contextData.previousConversation.history.slice(-2).map((msg, i) => (
-                          <div key={i} className="text-gray-400 text-[11px] truncate">
-                            <span className="text-gray-400 font-mono">[{msg.direction.toUpperCase()}]:</span>{" "}
-                            "{msg.snippet}"
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
               </div>
-            </div>
+            </fieldset>
           ) : (
             /* Results View */
             generatedResult && (
               <div className="space-y-3">
+                {/* Conversation Draft History Switcher */}
+                <div className="rounded-lg border border-white/10 bg-surface-950 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs">
+                    <Clock className="h-3.5 w-3.5 text-brand-300 shrink-0" />
+                    <span className="font-semibold text-white">
+                      Draft {draftsForConversation.length - selectedDraftIdx} of{" "}
+                      {draftsForConversation.length}
+                    </span>
+                    {selectedDraftIdx === 0 && (
+                      <span className="inline-flex items-center rounded-full bg-brand/15 px-2 py-0.5 text-[11px] font-medium text-brand-300">
+                        Latest
+                      </span>
+                    )}
+                    {generatedResult.sendStatus === "sent" && (
+                      <span className="inline-flex items-center rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-400">
+                        Sent
+                      </span>
+                    )}
+                    {generatedResult.createdAt && (
+                      <span className="text-[11px] font-mono text-gray-400">
+                        {new Date(generatedResult.createdAt).toLocaleString([], {
+                          month: "short",
+                          day: "numeric",
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        })}
+                      </span>
+                    )}
+                    {isDraftsFetching && (
+                      <Loader2 className="h-3 w-3 animate-spin text-gray-400" />
+                    )}
+                  </div>
+
+                  {draftsForConversation.length > 1 && (
+                    <div className="flex flex-wrap items-center gap-1">
+                      {draftsForConversation.map((d, idx) => {
+                        const versionNum = draftsForConversation.length - idx;
+                        const isActive = idx === selectedDraftIdx;
+                        return (
+                          <button
+                            key={d.emailId ? String(d.emailId) : `draft-${idx}`}
+                            type="button"
+                            disabled={isGenerating}
+                            onClick={() => setSelectedDraftIdx(idx)}
+                            className={`px-2 py-0.5 rounded-md text-[11px] font-mono transition-colors border disabled:opacity-50 disabled:cursor-not-allowed ${
+                              isActive
+                                ? "bg-brand text-white border-brand"
+                                : "bg-surface-900 text-gray-400 border-white/10 hover:text-white"
+                            }`}
+                          >
+                            v{versionNum}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
                 {/* Insights Banner */}
                 <div className="rounded-lg border border-brand/30 bg-brand/10 p-4 flex items-start gap-3 text-xs text-brand-300">
                   <div>
@@ -631,10 +774,10 @@ export function ContextualAIGeneratorModal({
                 </div>
 
                 {/* Subject Line & A/B Variants */}
-                <div className="rounded-lg border border-white/10 bg-surface-950 p-4 space-y-3">
+                <div className="rounded-lg border border-white/10 bg-surface-950 p-4 space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
-                      Subject Line (Primary)
+                      Subject Line
                     </span>
                     <Button
                       variant="ghost"
@@ -650,7 +793,7 @@ export function ContextualAIGeneratorModal({
                       {copiedSubject ? "Copied" : "Copy"}
                     </Button>
                   </div>
-                  <div className="rounded-md bg-surface-900 border border-white/10 p-2.5 text-sm font-medium text-white">
+                  <div className="rounded-md bg-surface-900 border border-white/10 p-2.5 text-xs font-medium text-white">
                     {generatedResult.subject}
                   </div>
 
@@ -658,7 +801,7 @@ export function ContextualAIGeneratorModal({
                     generatedResult.alternativeSubjects.length > 0 && (
                       <div className="space-y-1.5 pt-1">
                         <span className="text-[11px] font-medium text-gray-400">
-                          A/B Alternative Subject Line Variants:
+                          Alternative Subject Line Variants:
                         </span>
                         {generatedResult.alternativeSubjects.map((sub, i) => (
                           <div
@@ -711,7 +854,7 @@ export function ContextualAIGeneratorModal({
                       {copiedBody ? "Copied" : "Copy Body"}
                     </Button>
                   </div>
-                  <div className="rounded-md bg-surface-900 border border-white/10 p-4 text-sm text-white whitespace-pre-wrap leading-relaxed font-sans text-pretty">
+                  <div className="rounded-md bg-surface-900 border border-white/10 p-4 text-[13px] text-white whitespace-pre-wrap leading-relaxed font-sans text-pretty">
                     {generatedResult.body}
                   </div>
                 </div>
@@ -719,27 +862,26 @@ export function ContextualAIGeneratorModal({
                 {/* Direct Mailbox Dispatch Strip */}
                 <div className="rounded-lg border border-brand/30 bg-surface-950 p-4 space-y-3">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="flex items-center gap-2.5">
-                      <div>
-                        <h4 className="text-xs font-bold text-white">Send Email Directly</h4>
-                        <p className="text-[11px] text-gray-400">
-                          Send email to <strong className="text-white">{leadEmail || "contact"}</strong> from a connected account.
-                        </p>
-                      </div>
+                    <div className="min-w-0">
+                      <h4 className="text-xs font-semibold text-white">Send Email Directly</h4>
+                      <p className="text-[11px] text-gray-400 mt-0.5">
+                        Send email to <span className="font-mono font-medium text-white">{leadEmail || "contact"}</span> from a connected account.
+                      </p>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
                       {mailboxes.length > 0 ? (
                         <Select
+                          disabled={isGenerating}
                           value={selectedMailboxId || mailboxes[0]?._id}
                           onValueChange={setSelectedMailboxId}
                         >
-                          <SelectTrigger className="h-8 w-60 bg-surface-900 border-white/15 text-xs text-white rounded-md">
+                          <SelectTrigger className="h-8 w-full sm:w-60 bg-surface-900 border-white/15 text-xs [&>span]:text-xs text-white rounded-md">
                             <SelectValue placeholder="Select account..." />
                           </SelectTrigger>
                           <SelectContent className="bg-surface-900 border-white/15 text-white max-h-56">
                             {mailboxes.map((mb: any) => (
-                              <SelectItem key={mb._id} value={mb._id} className="text-xs">
+                              <SelectItem key={mb._id} value={mb._id} className="text-xs font-mono">
                                 {mb.email} ({mb.provider.toUpperCase()})
                               </SelectItem>
                             ))}
@@ -752,7 +894,12 @@ export function ContextualAIGeneratorModal({
                       <Button
                         type="button"
                         onClick={handleSendViaMailbox}
-                        disabled={sendEmailMutation.isPending || mailboxes.length === 0 || !leadEmail}
+                        disabled={
+                          isGenerating ||
+                          sendEmailMutation.isPending ||
+                          mailboxes.length === 0 ||
+                          !leadEmail
+                        }
                         className="h-8 bg-brand text-white hover:bg-brand-400 text-xs font-semibold px-3 shadow-none rounded-md gap-1.5"
                       >
                         {sendEmailMutation.isPending ? (
@@ -776,20 +923,33 @@ export function ContextualAIGeneratorModal({
         </div>
 
         {/* Footer Actions */}
-        <div className="border-t border-white/10 px-6 py-3.5 bg-surface-950/80 flex items-center justify-end gap-2">
+        <div className="border-t border-white/10 px-6 py-3.5 bg-surface-950 flex flex-wrap items-center justify-end gap-2 shrink-0">
           <Button
             type="button"
             variant="outline"
+            disabled={isGenerating}
             onClick={() => onOpenChange(false)}
-            className="h-9 px-3 text-xs font-medium border border-white/15 bg-surface-900 text-white hover:bg-white/5 transition-colors rounded-md shadow-none"
+            className="h-9 px-3 text-xs font-medium border border-white/15 bg-surface-900 text-white hover:bg-white/5 transition-colors rounded-md shadow-none disabled:opacity-50"
           >
             Close
           </Button>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
+            {activeTab === "result" && maxRegenerations !== null && (
+              <span
+                className={`text-[11px] font-mono ${
+                  isRegenLimitReached ? "text-amber-400" : "text-gray-400"
+                }`}
+              >
+                {regenerationsUsed}/{maxRegenerations} regenerations
+                {isRegenLimitReached ? " (limit reached)" : ""}
+              </span>
+            )}
+
             {activeTab === "result" && onSelectGeneratedEmail && generatedResult && (
               <Button
                 variant="outline"
+                disabled={isGenerating}
                 onClick={() => {
                   onSelectGeneratedEmail({
                     subject: generatedResult.subject,
@@ -797,20 +957,23 @@ export function ContextualAIGeneratorModal({
                   });
                   onOpenChange(false);
                 }}
-                className="h-9 border border-white/15 bg-surface-900 text-white hover:bg-white/5 text-xs rounded-md"
+                className="h-9 border border-white/15 bg-surface-900 text-white hover:bg-white/5 text-xs rounded-md disabled:opacity-50"
               >
                 Use in Editor
               </Button>
             )}
 
             <Button
+              type="button"
               onClick={handleGenerate}
-              disabled={generateMutation.isPending}
-              className="h-9 bg-brand hover:bg-brand-400 text-white text-xs font-semibold rounded-md px-4 shadow-none"
+              disabled={
+                generateMutation.isPending || (activeTab === "result" && isRegenLimitReached)
+              }
+              className="h-9 bg-brand hover:bg-brand-400 text-white text-xs font-semibold rounded-md px-4 shadow-none disabled:opacity-50"
             >
               {generateMutation.isPending ? (
                 <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  <Loader2 className="mr-0.5 h-4 w-4 animate-spin" />
                   Generating Email...
                 </>
               ) : (

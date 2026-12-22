@@ -42,6 +42,15 @@ export interface IImapConfig {
   username?: string | null;
 }
 
+export interface IMailboxPushSubscription {
+  providerSubscriptionId?: string | null;
+  historyId?: string | null;
+  expiresAt?: Date | null;
+  lastRenewedAt?: Date | null;
+  clientState?: string | null;
+  lastError?: string | null;
+}
+
 export interface IMailbox {
   _id: Types.ObjectId;
   workspaceId: Types.ObjectId;
@@ -60,6 +69,7 @@ export interface IMailbox {
   isDefault: boolean;
   warmupEnabled: boolean;
   lastReplySyncAt?: Date | null;
+  pushSubscription?: IMailboxPushSubscription;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -212,6 +222,15 @@ const MailboxSchema = new Schema<IMailbox, MailboxModelType, IMailboxMethods>(
     lastReplySyncAt: {
       type: Date,
       default: null,
+    },
+
+    pushSubscription: {
+      providerSubscriptionId: { type: String, default: null, index: true },
+      historyId: { type: String, default: null },
+      expiresAt: { type: Date, default: null, index: true },
+      lastRenewedAt: { type: Date, default: null },
+      clientState: { type: String, default: null },
+      lastError: { type: String, default: null },
     },
   },
   { timestamps: true }

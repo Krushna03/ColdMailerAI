@@ -16,6 +16,7 @@ import {
   generateMicrosoftAuthUrl,
 } from "../services/mailboxOAuth.service.js";
 import { sendEmailViaMailbox } from "../services/mailboxSender.service.js";
+import { registerMailboxPush } from "../services/mailboxPush.service.js";
 import {
   connectSmtpSchema,
   updateMailboxSchema,
@@ -122,6 +123,10 @@ export const handleGoogleOAuthCallback = asyncHandler(async (req: Request, res: 
     dailyLimit: parsed.data.dailyLimit,
   });
 
+  registerMailboxPush(mailbox).catch((err) =>
+    console.warn("[Push] Gmail watch registration skipped/failed:", err.message)
+  );
+
   return res.status(200).json({
     success: true,
     mailbox,
@@ -168,6 +173,10 @@ export const handleMicrosoftOAuthCallback = asyncHandler(async (req: Request, re
     redirectUri: parsed.data.redirectUri,
     dailyLimit: parsed.data.dailyLimit,
   });
+
+  registerMailboxPush(mailbox).catch((err) =>
+    console.warn("[Push] Outlook subscription registration skipped/failed:", err.message)
+  );
 
   return res.status(200).json({
     success: true,

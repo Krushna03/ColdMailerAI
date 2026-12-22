@@ -74,8 +74,27 @@ export interface GeneratedContextualResult {
   callToAction: string;
   personalizationInsights: string;
   suggestedDelayDays: number;
-  contextSnapshot: AIContextData;
+  contextSnapshot?: AIContextData;
   usage?: any;
+  createdAt?: string;
+  sendStatus?: string;
+  tone?: string | null;
+  stepOrder?: number | null;
+  conversationKey?: string | null;
+}
+
+export function useConversationAIDrafts(conversationKey?: string, enabled = true) {
+  return useQuery({
+    queryKey: ["aiDrafts", conversationKey],
+    queryFn: async (): Promise<GeneratedContextualResult[]> => {
+      if (!conversationKey) return [];
+      const { data } = await api.get("/api/v1/email/ai-drafts", {
+        params: { conversationKey },
+      });
+      return data.data || [];
+    },
+    enabled: Boolean(conversationKey) && enabled,
+  });
 }
 
 export function useLeadAIContext(
@@ -112,14 +131,22 @@ export function useGenerateContextualEmail() {
       sequenceId?: string;
       stepOrder?: number;
       customInstructions?: string;
+      conversationKey?: string;
+      previousDraft?: {
+        subject?: string;
+        body?: string;
+      };
     }): Promise<GeneratedContextualResult> => {
       const { data } = await api.post("/api/v1/email/ai-contextual-generate", payload);
       return data.data;
     },
-    onSuccess: (data) => {
+    onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({ queryKey: ["leads"] });
       queryClient.invalidateQueries({ queryKey: ["emailHistory"] });
       queryClient.invalidateQueries({ queryKey: ["planUsage"] });
+      if (variables.conversationKey) {
+        queryClient.invalidateQueries({ queryKey: ["aiDrafts", variables.conversationKey] });
+      }
     },
   });
 }

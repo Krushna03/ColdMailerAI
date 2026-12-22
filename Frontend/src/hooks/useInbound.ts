@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../utils";
 import { useToast } from "./use-toast";
@@ -24,8 +25,9 @@ export function useInboundEmails(params?: ListInboundParams) {
       const res = await api.get("/api/v1/inbound", { params });
       return res.data?.data || { inboundEmails: [], pagination: { page: 1, limit: 20, total: 0, pages: 1 } };
     },
-    staleTime: 15_000,
-    refetchInterval: 30_000, // Background poll every 30s for fresh replies
+    staleTime: 5_000,
+    refetchInterval: 10_000, // Background poll every 10s for fresh replies
+    refetchOnWindowFocus: true,
   });
 }
 
@@ -65,7 +67,9 @@ export function useInboundStats() {
         }
       );
     },
-    staleTime: 15_000,
+    staleTime: 5_000,
+    refetchInterval: 10_000,
+    refetchOnWindowFocus: true,
   });
 }
 
@@ -188,6 +192,91 @@ export function useSyncInboundReplies() {
         variant: "destructive",
       });
     },
+  });
+}
+
+/**
+ * Listens to backend SSE stream (/api/v1/inbound/events) so push webhooks
+ * and background pollers update the open Inbox immediately.
+ */
+export function useInboundRealtimeEvents(enabled = true) {
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    if (!enabled || typeof window === "undefined" || typeof EventSource === "undefined") {
+      return;
+    }
+
+    const baseUrl = (import.meta.env.VITE_BASE_URL || "").replace(/\/+$/, "");
+    const es = new EventSource(`${baseUrl}/api/v1/inbound/events`, {
+      withCredentials: true,
+    });
+
+    const handleNewReply = () => {
+      queryClient.invalidateQueries({ queryKey: ["inboundEmails"] });
+      queryClient.invalidateQueries({ queryKey: ["inboundStats"] });
+      queryClient.invalidateQueries({ queryKey: ["leads"] });
+    };
+
+    es.addEventListener("new_reply", handleNewReply);
+
+    return () => {
+      es.removeEventListener("new_reply", handleNewReply);
+      es.close();
+    };
+  }, [enabled, queryClient]);
+}
+
+/**
+ * Silent background sync helper (no toast spam) for Inbox mount & long-open tabs.
+ */
+export function useSilentInboundSync() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async () => {
+      const res = await api.post("/api/v1/inbound/sync");
+      return res.data?.data;
+    },
+    onSuccess: (data: any) => {
+      queryClient.invalidateQueries({ queryKey: ["inboundEmails"] });
+      queryClient.invalidateQueries({ queryKey: ["inboundStats"] });
+      queryClient.invalidateQueries({ queryKey: ["threadSentEmails"] });
+      const found = data?.newRepliesCount ?? data?.newRepliesFound ?? 0;
+      if (found > 0) {
+        queryClient.invalidateQueries({ queryKey: ["leads"] });
+      }
+    },
+  });
+}
+
+export interface ThreadSentMessage {
+  _id: string;
+  direction: "outbound";
+  source: "sequence" | "direct";
+  sendJobId?: string;
+  emailId?: string;
+  subject: string;
+  bodyText: string;
+  to: string;
+  from: { name?: string; email: string };
+  sentAt: string;
+}
+
+export function useThreadSentEmails(leadId?: string) {
+  return useQuery<ThreadSentMessage[]>({
+    queryKey: ["threadSentEmails", leadId],
+    queryFn: async () => {
+      if (!leadId) return [];
+      const res = await api.get("/api/v1/inbound/thread-sent", {
+        params: { leadId },
+      });
+      return res.data?.data || [];
+    },
+    enabled: Boolean(leadId),
+    staleTime: 10_000,
+    refetchInterval: 15_000,
+    refetchOnWindowFocus: true,
   });
 }
 

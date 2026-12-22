@@ -59,7 +59,7 @@ export const PAYMENT_PLANS: Record<string, PaymentPlan> = Object.freeze({
     description: 'Ideal for freelancers and founders running real outreach',
     features: [
       '100 emails per month',
-      '3 revisions per email',
+      '5 revisions per email',
       'Advanced personalization',
       'Leads & batch generation',
       'Priority email support'
@@ -72,7 +72,7 @@ export const PAYMENT_PLANS: Record<string, PaymentPlan> = Object.freeze({
     popular: true,
     limits: Object.freeze({
       monthlyEmailGenerations: 100,
-      maxRegenerationsPerEmail: 3,
+      maxRegenerationsPerEmail: 5,
       maxBatchSize: 50
     })
   },

@@ -4,9 +4,11 @@ import { recoverStaleImportJobs, drainImportJobQueue } from '../services/importJ
 import { processDueEnrollmentsService } from '../services/sequenceExecution.service.js';
 import { recoverStaleSendJobs, drainSendJobQueue } from '../services/sendJob.service.js';
 import { syncAllActiveMailboxesService } from '../services/mailboxInboundSync.service.js';
+import { renewExpiringPushSubscriptions } from '../services/mailboxPush.service.js';
 
 const POLL_INTERVAL_MS = 5000;
 const INBOUND_SYNC_INTERVAL_MS = 30000;
+const PUSH_RENEWAL_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
 let isRunning = true;
 
@@ -37,6 +39,7 @@ const startWorkerLoop = async () => {
   console.log(`[Worker] Listening for pending import jobs, sequence enrollments, email send jobs (poll every ${POLL_INTERVAL_MS / 1000}s) & inbound reply sync (every ${INBOUND_SYNC_INTERVAL_MS / 1000}s)...`);
 
   let lastInboundSyncAt = 0;
+  let lastPushRenewalAt = 0;
 
   while (isRunning) {
     try {
@@ -63,6 +66,15 @@ const startWorkerLoop = async () => {
         await syncAllActiveMailboxesService();
       } catch (syncErr) {
         console.error('[Inbound Sync Worker] Error syncing active mailboxes:', syncErr);
+      }
+    }
+
+    if (Date.now() - lastPushRenewalAt >= PUSH_RENEWAL_INTERVAL_MS) {
+      lastPushRenewalAt = Date.now();
+      try {
+        await renewExpiringPushSubscriptions();
+      } catch (renewErr) {
+        console.error('[Push Renewal Worker] Error renewing subscriptions:', renewErr);
       }
     }
 

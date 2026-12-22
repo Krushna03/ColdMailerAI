@@ -189,7 +189,11 @@ Return ONLY a valid JSON object without markdown fences, with these exact keys:
 }`;
 
   try {
-    const aiRes = await generateAIContent(prompt);
+    const aiRes = await generateAIContent(prompt, null, {
+      systemInstruction:
+        "You are an email reply classification engine. Analyze the prospect's email reply and return ONLY valid JSON matching the requested schema.",
+      temperature: 0.1,
+    });
     if (aiRes.success && aiRes.data) {
       let cleaned = aiRes.data.trim();
       if (cleaned.startsWith("```json")) {
