@@ -8,6 +8,7 @@ import {
 import { Lead } from "../models/Lead.model.js";
 import { Mailbox } from "../models/Mailbox.model.js";
 import { SendJob } from "../models/SendJob.model.js";
+import { Email } from "../models/Email.model.js";
 import { EmailEvent } from "../models/EmailEvent.model.js";
 import { SequenceEnrollment } from "../models/SequenceEnrollment.model.js";
 import { Sequence } from "../models/Sequence.model.js";
@@ -612,4 +613,95 @@ export async function getInboundStatsService(workspaceId: string | Types.ObjectI
     categories,
     interestedTotal: categories.interested + categories.meeting_request,
   };
+}
+
+/**
+ * Fetches sent outbound emails (sequence SendJobs + direct Emails) for a lead
+ * so the Inbox can render full two-way Gmail-style conversation threads.
+ */
+export async function getLeadSentMessagesService(params: {
+  workspaceId: string | Types.ObjectId;
+  leadId: string | Types.ObjectId;
+}) {
+  const wsId = new Types.ObjectId(String(params.workspaceId));
+  const leadObjId = new Types.ObjectId(String(params.leadId));
+
+  const [sendJobs, directEmails] = await Promise.all([
+    SendJob.find({
+      workspaceId: wsId,
+      leadId: leadObjId,
+      status: { $in: ["sent", "delivered"] },
+    })
+      .populate("mailboxId", "email name provider")
+      .sort({ completedAt: 1, createdAt: 1 })
+      .limit(50)
+      .lean(),
+    Email.find({
+      workspaceId: wsId,
+      leadId: leadObjId,
+      sendStatus: "sent",
+    })
+      .sort({ sentAt: 1, createdAt: 1 })
+      .limit(50)
+      .lean(),
+  ]);
+
+  const seenEmailIds = new Set<string>();
+  const results: Array<{
+    _id: string;
+    direction: "outbound";
+    source: "sequence" | "direct";
+    sendJobId?: string;
+    emailId?: string;
+    subject: string;
+    bodyText: string;
+    to: string;
+    from: { name?: string; email: string };
+    sentAt: Date;
+  }> = [];
+
+  for (const job of sendJobs as any[]) {
+    if (job.emailId) seenEmailIds.add(String(job.emailId));
+    const mailbox = job.mailboxId && typeof job.mailboxId === "object" ? job.mailboxId : null;
+    results.push({
+      _id: `sendjob:${job._id}`,
+      direction: "outbound",
+      source: "sequence",
+      sendJobId: String(job._id),
+      emailId: job.emailId ? String(job.emailId) : undefined,
+      subject: job.message?.subject || "(No Subject)",
+      bodyText:
+        job.message?.text ||
+        (job.message?.html
+          ? String(job.message.html).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()
+          : ""),
+      to: job.message?.to || "",
+      from: {
+        name: mailbox?.name || "You",
+        email: mailbox?.email || "You",
+      },
+      sentAt: job.providerResponse?.sentAt || job.completedAt || job.createdAt,
+    });
+  }
+
+  for (const em of directEmails as any[]) {
+    if (seenEmailIds.has(String(em._id))) continue;
+    results.push({
+      _id: `email:${em._id}`,
+      direction: "outbound",
+      source: "direct",
+      emailId: String(em._id),
+      subject: em.subject || "(No Subject)",
+      bodyText: em.generatedEmail || "",
+      to: "",
+      from: {
+        name: "You",
+        email: "You",
+      },
+      sentAt: em.sentAt || em.updatedAt || em.createdAt,
+    });
+  }
+
+  results.sort((a, b) => new Date(a.sentAt).getTime() - new Date(b.sentAt).getTime());
+  return results;
 }

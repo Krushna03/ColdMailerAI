@@ -20,6 +20,7 @@ import {
   assembleLeadContextService,
   generateContextualEmailService,
   batchGenerateContextualEmailsService,
+  getConversationDraftsService,
 } from "../services/aiIntelligence.service.js";
 import {
   validateUserAuth,
@@ -554,6 +555,8 @@ const generateContextualEmail = asyncHandler(async (req: Request, res: Response)
     sequenceId,
     stepOrder,
     customInstructions,
+    conversationKey,
+    previousDraft,
   } = req.body;
 
   const result = await generateContextualEmailService({
@@ -567,11 +570,38 @@ const generateContextualEmail = asyncHandler(async (req: Request, res: Response)
     sequenceId,
     stepOrder,
     customInstructions,
+    conversationKey,
+    previousDraft,
   });
 
   return res.status(200).json({
     success: true,
     data: result,
+  });
+});
+
+/**
+ * Get persisted AI drafts for a conversation
+ * GET /api/v1/email/ai-drafts?conversationKey=...
+ */
+const getConversationDrafts = asyncHandler(async (req: Request, res: Response) => {
+  const workspaceId = (req as any).workspace?._id || (req.user as any).activeWorkspaceId;
+  const userId = req.user!._id;
+  const conversationKey = String(req.query.conversationKey || "").trim();
+
+  if (!conversationKey) {
+    return res.status(200).json({ success: true, data: [] });
+  }
+
+  const drafts = await getConversationDraftsService({
+    workspaceId,
+    userId,
+    conversationKey,
+  });
+
+  return res.status(200).json({
+    success: true,
+    data: drafts,
   });
 });
 
@@ -632,4 +662,5 @@ export {
   getLeadAIContext,
   generateContextualEmail,
   batchGenerateContextualEmails,
+  getConversationDrafts,
 };

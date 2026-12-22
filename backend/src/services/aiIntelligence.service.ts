@@ -246,6 +246,11 @@ export interface GenerateContextualEmailParams {
   sequenceId?: string | Types.ObjectId | null;
   stepOrder?: number | null;
   customInstructions?: string;
+  conversationKey?: string;
+  previousDraft?: {
+    subject?: string;
+    body?: string;
+  };
 }
 
 export interface GeneratedContextualEmailResult {
@@ -259,6 +264,11 @@ export interface GeneratedContextualEmailResult {
   suggestedDelayDays: number;
   contextSnapshot: ContextualEmailPromptParams;
   usage?: any;
+  createdAt?: Date;
+  sendStatus?: string;
+  tone?: string | null;
+  stepOrder?: number | null;
+  conversationKey?: string | null;
 }
 
 /**
@@ -287,6 +297,25 @@ export async function generateContextualEmailService(
         403,
         `You have reached the ${planConfig.name} plan limit of ${monthlyLimit} emails this month.`
       );
+    }
+
+    const maxRegen = planConfig?.limits?.maxRegenerationsPerEmail ?? null;
+    if (params.conversationKey && maxRegen !== null) {
+      const existingDraftCount = await Email.countDocuments({
+        workspaceId: new Types.ObjectId(String(workspaceId)),
+        userId: user._id,
+        conversationKey: params.conversationKey,
+      });
+      if (existingDraftCount >= 1 + maxRegen) {
+        const upgradeHint =
+          planConfig.id === "GETSTARTED"
+            ? " Upgrade to Professional for up to 5 regenerations per conversation."
+            : " Upgrade to Enterprise for unlimited regenerations.";
+        throw new ApiError(
+          403,
+          `You have reached the ${maxRegen} regeneration limit for this conversation on the ${planConfig.name}.${upgradeHint}`
+        );
+      }
     }
   }
 
@@ -329,11 +358,36 @@ export async function generateContextualEmailService(
     promptContext.customInstructions = params.customInstructions;
   }
 
+  const hasValidPreviousDraft =
+    Boolean(params.previousDraft?.body) &&
+    !params.previousDraft!.body!.includes(
+      "I'm designed specifically to assist with email generation"
+    );
+
+  if (hasValidPreviousDraft) {
+    const antiRepeatNote = [
+      "REGENERATION RULE: Write a fresh, noticeably different variation with a new opening hook, structure, and phrasing.",
+      "Do NOT repeat or closely paraphrase this previous draft:",
+      params.previousDraft?.subject ? `Previous Subject: ${params.previousDraft.subject}` : "",
+      `Previous Body:\n${params.previousDraft!.body!.slice(0, 600)}`,
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    promptContext.customInstructions = promptContext.customInstructions
+      ? `${promptContext.customInstructions}\n\n${antiRepeatNote}`
+      : antiRepeatNote;
+  }
+
   // 2. Build structured LLM prompt
   const fullPrompt = buildContextualEmailPrompt(promptContext);
 
-  // 3. Execute AI Generation with resilient fallback
-  const aiResponse = await generateAIContent(fullPrompt);
+  // 3. Execute AI Generation with contextual JSON system instruction (avoids plain-text refusal misfire)
+  const aiResponse = await generateAIContent(fullPrompt, null, {
+    systemInstruction:
+      "You are an elite B2B email copywriter. Always generate the requested personalized cold email or reply email and return ONLY valid JSON matching the user's schema.",
+    temperature: hasValidPreviousDraft ? 0.75 : 0.45,
+  });
   if (!aiResponse.success || !aiResponse.data) {
     throw new ApiError(aiResponse.statusCode || 500, aiResponse.error || "Failed to generate AI email");
   }
@@ -388,6 +442,13 @@ export async function generateContextualEmailService(
     userId: user._id,
     workspaceId: new Types.ObjectId(String(workspaceId)),
     leadId: leadId ? new Types.ObjectId(String(leadId)) : undefined,
+    conversationKey: params.conversationKey || null,
+    subject: parsedResult.subject,
+    alternativeSubjects: parsedResult.alternativeSubjects,
+    preheader: parsedResult.preheader,
+    personalizationInsights: parsedResult.personalizationInsights,
+    tone: promptContext.tone,
+    stepOrder: params.stepOrder ?? null,
     sendStatus: "generated",
   });
 
@@ -431,7 +492,50 @@ export async function generateContextualEmailService(
     suggestedDelayDays: parsedResult.suggestedDelayDays,
     contextSnapshot: promptContext,
     usage: usageSummary,
+    createdAt: emailDoc.createdAt,
+    sendStatus: emailDoc.sendStatus,
+    tone: emailDoc.tone,
+    stepOrder: emailDoc.stepOrder,
+    conversationKey: emailDoc.conversationKey,
   };
+}
+
+/**
+ * Fetches persisted AI-generated drafts for a specific conversationKey (newest first).
+ */
+export async function getConversationDraftsService(params: {
+  workspaceId: string | Types.ObjectId;
+  userId: string | Types.ObjectId;
+  conversationKey: string;
+}) {
+  const { workspaceId, userId, conversationKey } = params;
+  if (!conversationKey) return [];
+
+  const docs = await Email.find({
+    workspaceId: new Types.ObjectId(String(workspaceId)),
+    userId: new Types.ObjectId(String(userId)),
+    conversationKey,
+  })
+    .sort({ createdAt: -1 })
+    .limit(25)
+    .lean();
+
+  return docs.map((doc) => ({
+    emailId: doc._id,
+    subject: doc.subject || "Generated Draft",
+    alternativeSubjects: Array.isArray(doc.alternativeSubjects) ? doc.alternativeSubjects : [],
+    body: doc.generatedEmail,
+    preheader: doc.preheader || "",
+    callToAction: "",
+    personalizationInsights:
+      doc.personalizationInsights || "Generated from conversation context.",
+    suggestedDelayDays: 3,
+    createdAt: doc.createdAt,
+    sendStatus: doc.sendStatus,
+    tone: doc.tone,
+    stepOrder: doc.stepOrder,
+    conversationKey: doc.conversationKey,
+  }));
 }
 
 export interface BatchContextualGenerationParams {

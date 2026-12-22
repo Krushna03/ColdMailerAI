@@ -171,7 +171,7 @@ export default function AddLeadDialog({
             <Textarea
               id="lead-notes"
               placeholder="Met at SaaS meetup; interested in outbound tooling"
-              className="min-h-[90px] border border-white/15 bg-surface-900 text-white placeholder:text-gray-500 focus-visible:border-brand focus-visible:ring-1 focus-visible:ring-brand/20 focus-visible:ring-offset-0 text-xs sm:text-sm rounded-md"
+              className="min-h-[90px] border border-white/15 bg-surface-900 text-white placeholder:text-gray-500 focus-visible:border-brand focus-visible:ring-1 focus-visible:ring-brand/20 focus-visible:ring-offset-0 text-xs md:text-sm rounded-md"
               {...register("notes")}
             />
           </div>

@@ -19,6 +19,13 @@ export interface IEmail {
   workspaceId?: Types.ObjectId | null;
   createdBy?: Types.ObjectId | null;
   leadId?: Types.ObjectId | null;
+  conversationKey?: string | null;
+  subject?: string | null;
+  alternativeSubjects?: string[];
+  preheader?: string | null;
+  personalizationInsights?: string | null;
+  tone?: string | null;
+  stepOrder?: number | null;
   sendStatus: EmailSendStatus;
   sentAt?: Date | null;
   chatEmails: IChatEmail[];
@@ -71,6 +78,35 @@ const EmailSchema = new Schema<IEmail>(
       ref: "Lead",
       default: null,
     },
+    conversationKey: {
+      type: String,
+      default: null,
+      index: true,
+    },
+    subject: {
+      type: String,
+      default: null,
+    },
+    alternativeSubjects: {
+      type: [String],
+      default: [],
+    },
+    preheader: {
+      type: String,
+      default: null,
+    },
+    personalizationInsights: {
+      type: String,
+      default: null,
+    },
+    tone: {
+      type: String,
+      default: null,
+    },
+    stepOrder: {
+      type: Number,
+      default: null,
+    },
     sendStatus: {
       type: String,
       enum: EMAIL_SEND_STATUSES,
@@ -88,6 +124,7 @@ const EmailSchema = new Schema<IEmail>(
 EmailSchema.index({ userId: 1, createdAt: -1 });
 EmailSchema.index({ userId: 1, leadId: 1 });
 EmailSchema.index({ leadId: 1, sendStatus: 1 });
+EmailSchema.index({ workspaceId: 1, conversationKey: 1, createdAt: -1 });
 EmailSchema.index({ workspaceId: 1, createdAt: -1 });
 EmailSchema.index({ workspaceId: 1, leadId: 1 });
 

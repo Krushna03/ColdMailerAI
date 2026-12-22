@@ -171,7 +171,11 @@ const buildParts = (text: string, images?: any): any[] => {
 
 export const generateAIContent = async (
   prompt: string,
-  images: any = null
+  images: any = null,
+  options?: {
+    systemInstruction?: string;
+    temperature?: number;
+  }
 ): Promise<AIResponse> => {
   return executeWithFallback((modelInstance) =>
     modelInstance.generateContent({
@@ -181,6 +185,10 @@ export const generateAIContent = async (
           parts: buildParts(prompt, images),
         },
       ],
+      ...(options?.systemInstruction ? { systemInstruction: options.systemInstruction } : {}),
+      ...(typeof options?.temperature === "number"
+        ? { generationConfig: { maxOutputTokens: 2048, temperature: options.temperature } }
+        : {}),
     })
   );
 };

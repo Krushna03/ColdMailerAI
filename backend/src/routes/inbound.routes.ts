@@ -15,6 +15,10 @@ import {
   getInboundStats,
   syncMailboxReplies,
   syncAllWorkspaceMailboxes,
+  handleGmailPush,
+  handleOutlookPush,
+  streamInboundEvents,
+  getThreadSentEmails,
 } from "../controllers/inbound.controller.js";
 
 const router = express.Router();
@@ -33,9 +37,14 @@ const inboundWebhookLimiter = rateLimit({
 // 1. PUBLIC WEBHOOKS 
 router.post("/webhook", inboundWebhookLimiter, verifyInboundWebhook, handleWebhook);
 router.post("/webhook/:mailboxId", inboundWebhookLimiter, verifyInboundWebhook, handleMailboxWebhook);
+router.post("/push/gmail", inboundWebhookLimiter, handleGmailPush);
+router.post("/push/outlook", inboundWebhookLimiter, handleOutlookPush);
 
 // 2. PROTECTED WORKSPACE ROUTES
 router.use(verifyJWT, workspaceMiddleware, idempotencyMiddleware);
+
+router.route("/events").get(streamInboundEvents);
+router.route("/thread-sent").get(getThreadSentEmails);
 
 router.route("/").get(listInboundEmails);
 router.route("/stats").get(getInboundStats);

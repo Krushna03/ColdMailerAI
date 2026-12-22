@@ -5,6 +5,7 @@ const MUTATING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
 const CSRF_EXEMPT_PREFIXES = [
   "/api/v1/payment/webhook",
   "/api/v1/inbound/webhook",
+  "/api/v1/inbound/push",
   "/api/v1/track/unsubscribe",
 ];
 

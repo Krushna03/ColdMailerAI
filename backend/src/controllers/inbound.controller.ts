@@ -10,11 +10,17 @@ import {
   markInboundEmailReadService,
   reclassifyInboundEmailService,
   getInboundStatsService,
+  getLeadSentMessagesService,
 } from "../services/inboundEmail.service.js";
 import {
   syncMailboxRepliesService,
   syncAllActiveMailboxesService,
 } from "../services/mailboxInboundSync.service.js";
+import {
+  handleGmailPushNotification,
+  handleOutlookPushNotification,
+} from "../services/mailboxPush.service.js";
+import { subscribeInboundEvents } from "../services/inboundEvents.service.js";
 import { Mailbox } from "../models/Mailbox.model.js";
 import { Lead } from "../models/Lead.model.js";
 
@@ -427,3 +433,82 @@ export const syncAllWorkspaceMailboxes = asyncHandler(async (req: Request, res: 
     )
   );
 });
+
+/**
+ * Public Push Webhook for Gmail Pub/Sub: POST /api/v1/inbound/push/gmail
+ */
+export const handleGmailPush = asyncHandler(async (req: Request, res: Response) => {
+  const expectedToken = process.env.GMAIL_PUBSUB_VERIFICATION_TOKEN?.trim();
+  if (expectedToken && req.query.token !== expectedToken) {
+    throw new ApiError(403, "Invalid Pub/Sub verification token");
+  }
+
+  const result = await handleGmailPushNotification(req.body);
+  return res.status(200).json({ success: true, ...result });
+});
+
+/**
+ * Public Push Webhook for Microsoft Graph (Outlook): POST /api/v1/inbound/push/outlook
+ * Handles Graph validation handshake (?validationToken=...) and change notifications.
+ */
+export const handleOutlookPush = asyncHandler(async (req: Request, res: Response) => {
+  const validationToken = req.query.validationToken;
+  if (typeof validationToken === "string" && validationToken.length > 0) {
+    res.setHeader("Content-Type", "text/plain");
+    return res.status(200).send(validationToken);
+  }
+
+  const result = await handleOutlookPushNotification(req.body);
+  return res.status(202).json({ success: true, ...result });
+});
+
+/**
+ * Fetch sent outbound messages for a lead's conversation thread:
+ * GET /api/v1/inbound/thread-sent?leadId=...
+ */
+export const getThreadSentEmails = asyncHandler(async (req: Request, res: Response) => {
+  const workspaceId = req.workspace?._id;
+  if (!workspaceId) {
+    throw new ApiError(400, "Active workspace context required");
+  }
+
+  const leadId = typeof req.query.leadId === "string" ? req.query.leadId.trim() : "";
+  if (!leadId) {
+    return res.status(200).json(new ApiResponse(200, [], "No leadId provided"));
+  }
+
+  const messages = await getLeadSentMessagesService({ workspaceId, leadId });
+  return res.status(200).json(new ApiResponse(200, messages, "Sent thread messages retrieved"));
+});
+
+/**
+ * Real-time SSE stream for open Inbox tabs: GET /api/v1/inbound/events
+ */
+export const streamInboundEvents = (req: Request, res: Response) => {
+  const workspaceId = req.workspace?._id;
+  if (!workspaceId) {
+    return res.status(400).json({ success: false, message: "Workspace context required" });
+  }
+
+  res.setHeader("Content-Type", "text/event-stream");
+  res.setHeader("Cache-Control", "no-cache, no-transform");
+  res.setHeader("Connection", "keep-alive");
+  res.flushHeaders?.();
+
+  res.write(`event: connected\ndata: ${JSON.stringify({ ok: true })}\n\n`);
+
+  const unsubscribe = subscribeInboundEvents(String(workspaceId), res);
+  const heartbeat = setInterval(() => {
+    try {
+      res.write(`: ping\n\n`);
+    } catch {
+      clearInterval(heartbeat);
+      unsubscribe();
+    }
+  }, 25000);
+
+  req.on("close", () => {
+    clearInterval(heartbeat);
+    unsubscribe();
+  });
+};

@@ -401,6 +401,7 @@ export default function LeadDetail() {
       <ContextualAIGeneratorModal
         open={contextualAIOpen}
         onOpenChange={setContextualAIOpen}
+        conversationKey={leadId ? `lead:${leadId}` : undefined}
         initialLeadId={leadId}
       />
     </div>
