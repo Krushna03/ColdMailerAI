@@ -902,7 +902,7 @@ export const getBatchJobsService = async ({
   const scope = buildWorkspaceScope(userId, workspaceId);
   const query = BatchJob.find(scope)
     .select(
-      "_id status totalLeads processedLeads successCount failureCount tone purpose createdAt"
+      "_id status totalLeads processedLeads successCount failureCount sentCount sendQueuedCount sendFailedCount tone purpose createdAt"
     )
     .sort({ createdAt: -1 });
 

@@ -16,6 +16,7 @@ import {
   getBatchJobStatus,
   getBatchJobs,
   deleteBatchJob,
+  sendBatchEmails,
   sendGeneratedEmail,
   getLeadAIContext,
   generateContextualEmail,
@@ -46,6 +47,8 @@ router.route("/batch-jobs")
 router.route("/batch-jobs/:jobId")
   .get(getBatchJobStatus)
   .delete(deleteBatchJob);
+
+router.route("/batch-jobs/:jobId/send").post(sendBatchEmails);
 
 router.route("/update-email").post(uploadImage, handleMulterError, updateEmail);
 
