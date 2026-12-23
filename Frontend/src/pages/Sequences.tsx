@@ -274,101 +274,6 @@ export default function Sequences() {
         </div>
       </section>
 
-      {/* Overview Stat Cards matching Dashboard & Mailboxes */}
-      {/* <section className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
-        <article className="rounded-lg border border-white/10 bg-surface-900 p-4 py-2">
-          <div className="flex items-center justify-between">
-            <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">
-              Total Sequences
-            </p>
-            <span className="rounded-md bg-white/5 p-1.5 text-gray-300 border border-white/5">
-              <Workflow className="h-3.5 w-3.5" />
-            </span>
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <p className="text-xl sm:text-base font-semibold text-white tracking-tight font-mono">
-              {totalSequences}
-            </p>
-            {activeSequences > 0 && (
-              <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium bg-white/10 text-white ring-1 ring-inset ring-white/20 font-sans">
-                {activeSequences} active
-              </span>
-            )}
-          </div>
-          <p className="mt-1 text-xs text-gray-400">
-            Configured outreach cadences
-          </p>
-        </article>
-
-        <article className="rounded-lg border border-white/10 bg-surface-900 p-4 py-2">
-          <div className="flex items-center justify-between">
-            <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">
-              Active Workflows
-            </p>
-            <span className="rounded-md bg-white/5 p-1.5 text-gray-300 border border-white/5">
-              <Play className="h-3.5 w-3.5" />
-            </span>
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <p className="text-xl sm:text-base font-semibold text-white tracking-tight font-mono">
-              {activeSequences}
-            </p>
-            <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium bg-white/10 text-white ring-1 ring-inset ring-white/20 font-sans">
-              Running
-            </span>
-          </div>
-          <p className="mt-1 text-xs text-gray-400">
-            Dispatching steps automatically
-          </p>
-        </article>
-
-        <article className="rounded-lg border border-white/10 bg-surface-900 p-4 py-2">
-          <div className="flex items-center justify-between">
-            <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">
-              Leads Enrolled
-            </p>
-            <span className="rounded-md bg-white/5 p-1.5 text-gray-300 border border-white/5">
-              <Users className="h-3.5 w-3.5" />
-            </span>
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <p className="text-xl sm:text-base font-semibold text-white tracking-tight font-mono">
-              {totalEnrolled}
-            </p>
-            {totalReplied > 0 && (
-              <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium bg-white/10 text-white ring-1 ring-inset ring-white/20 font-sans">
-                {totalReplied} replies
-              </span>
-            )}
-          </div>
-          <p className="mt-1 text-xs text-gray-400">
-            Prospects in active pipelines
-          </p>
-        </article>
-
-        <article className="rounded-lg border border-white/10 bg-surface-900 p-4 py-2">
-          <div className="flex items-center justify-between">
-            <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">
-              Overall Reply Rate
-            </p>
-            <span className="rounded-md bg-white/5 p-1.5 text-gray-300 border border-white/5">
-              <MessageSquare className="h-3.5 w-3.5" />
-            </span>
-          </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <p className="text-xl sm:text-base font-semibold text-white tracking-tight font-mono">
-              {replyRate}%
-            </p>
-            <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium bg-white/10 text-white ring-1 ring-inset ring-white/20 font-sans">
-              Stop on reply
-            </span>
-          </div>
-          <p className="mt-1 text-xs text-gray-400">
-            Halts cadence when prospect responds
-          </p>
-        </article>
-      </section> */}
-
       {/* Sequences Header & Filters */}
       <section className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -381,7 +286,7 @@ export default function Sequences() {
                 onClick={() => setStatusFilter(tab)}
                 className={`h-8 px-3.5 rounded-md text-xs font-medium capitalize transition-colors ${
                   statusFilter === tab
-                    ? "bg-brand text-white font-medium shadow-none"
+                    ? "border border-white/20 bg-white/10 text-white font-semibold shadow-none"
                     : "border border-white/15 bg-surface-900 text-gray-400 hover:text-white hover:bg-white/5"
                 }`}
               >
@@ -411,7 +316,7 @@ export default function Sequences() {
                 title="Table view"
                 className={`p-1.5 rounded text-xs transition-colors ${
                   viewMode === "table"
-                    ? "bg-brand text-white shadow-none"
+                    ? "bg-white/10 text-white shadow-none"
                     : "text-gray-400 hover:text-white hover:bg-white/5"
                 }`}
               >
@@ -424,7 +329,7 @@ export default function Sequences() {
                 title="Grid view"
                 className={`p-1.5 rounded text-xs transition-colors ${
                   viewMode === "grid"
-                    ? "bg-brand text-white shadow-none"
+                    ? "bg-white/10 text-white shadow-none"
                     : "text-gray-400 hover:text-white hover:bg-white/5"
                 }`}
               >

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import {
   Workflow,
@@ -103,6 +103,17 @@ export default function SequenceDetail() {
 
   const [localSteps, setLocalSteps] = useState<SequenceStep[]>([]);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+
+  // Warn before closing/refreshing tab when campaign steps have unsaved edits
+  useEffect(() => {
+    if (!hasUnsavedChanges) return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [hasUnsavedChanges]);
 
   // Settings form state: General Details
   const [settingsName, setSettingsName] = useState("");
@@ -812,7 +823,7 @@ export default function SequenceDetail() {
                 variant="outline"
                 onClick={handleResetSettings}
                 disabled={updateSequenceMutation.isPending}
-                className="h-8 px-3 text-xs border-white/10 text-gray-900 hover:text-gray-950 flex items-center gap-1.5"
+                className="h-8 px-3 text-xs border-white/15 bg-surface-900 text-white hover:bg-white/5 flex items-center gap-1.5"
               >
                 <RotateCcw className="h-3 w-3" />
                 <span>Discard Changes</span>
@@ -1211,7 +1222,7 @@ export default function SequenceDetail() {
                 variant="outline"
                 onClick={handleDuplicateSequence}
                 disabled={createSequenceMutation.isPending}
-                className="border-white/10 text-xs text-gray-900 shrink-0 flex items-center gap-1.5"
+                className="border-white/15 bg-surface-900 text-xs text-white hover:bg-white/5 shrink-0 flex items-center gap-1.5"
               >
                 {createSequenceMutation.isPending ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />

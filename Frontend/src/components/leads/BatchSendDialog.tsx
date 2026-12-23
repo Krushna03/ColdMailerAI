@@ -367,7 +367,7 @@ export default function BatchSendDialog({
                   value={singleBody}
                   onChange={(e) => setSingleBody(e.target.value)}
                   rows={7}
-                  className="rounded-md border-white/15 bg-surface-900 font-mono text-xs leading-relaxed text-white md:text-xs"
+                  className="rounded-md border-white/15 bg-surface-900 font-sans text-xs leading-relaxed text-white md:text-xs"
                 />
               </div>
             </div>

@@ -1,6 +1,14 @@
 import React from "react";
 import { Button } from "@/components/ui/button";
-import { ShieldCheck, X } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { ShieldCheck } from "lucide-react";
 import { formatDate, formatDaysLabel } from "./utils";
 
 interface HistoryModalProps {
@@ -11,99 +19,108 @@ interface HistoryModalProps {
 }
 
 const HistoryModal: React.FC<HistoryModalProps> = ({ open, paymentHistory, loading, onClose }) => {
-  if (!open || !paymentHistory) return null;
+  if (!paymentHistory) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-xl px-4 py-8"
-      role="dialog"
-      aria-modal="true"
-      onClick={onClose}
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-3xl rounded-3xl border border-white/20 bg-surface-900 p-6 text-white animate-in fade-in zoom-in-50 duration-200"
-      >
-        <button
-          className="absolute right-4 top-4 text-slate-400 hover:text-white"
-          onClick={onClose}
-        >
-          <X className="h-5 w-5" />
-        </button>
+    <Dialog open={open} onOpenChange={(val) => !val && onClose()}>
+      <DialogContent className="max-w-3xl gap-0 overflow-hidden border border-white/10 bg-surface-900 p-0 text-white shadow-none sm:rounded-lg">
+        <DialogHeader className="border-b border-white/10 bg-surface-950 px-6 py-4 pr-12 text-left">
+          <DialogTitle className="text-base font-semibold text-white">
+            Latest billing snapshot
+          </DialogTitle>
+          <DialogDescription className="text-xs text-gray-400">
+            Payment history and current subscription record.
+          </DialogDescription>
+        </DialogHeader>
 
-        <div className="space-y-6">
-          <div>
-            <p className="text-sm uppercase tracking-[0.3em] text-slate-400">Payment history</p>
-            <h3 className="text-2xl font-semibold">Latest billing snapshot</h3>
-          </div>
-
-          <div className="grid gap-4 md:grid-cols-3">
-            <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
-              <p className="text-sm text-slate-400">Current plan</p>
-              <p className="text-xl font-semibold mt-2">{paymentHistory.currentPlan || "Free"}</p>
-              <p className="text-xs text-slate-500 mt-1">
+        <div className="space-y-4 px-6 py-5">
+          <div className="grid gap-3 md:grid-cols-3">
+            <div className="rounded-lg border border-white/10 bg-surface-950 p-4">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">
+                Current plan
+              </p>
+              <p className="mt-2 font-mono text-base font-semibold text-white">
+                {paymentHistory.currentPlan || "Free"}
+              </p>
+              <p className="mt-1 text-xs text-gray-400">
                 Status: {paymentHistory.isPaidUser ? "Active" : "Free Plan"}
               </p>
             </div>
 
-            <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
-              <p className="text-sm text-slate-400">Member since</p>
-              <p className="text-xl font-semibold mt-2">{formatDate(paymentHistory.memberSince)}</p>
-              <p className="text-xs text-slate-500 mt-1">Automatic billing records enabled</p>
+            <div className="rounded-lg border border-white/10 bg-surface-950 p-4">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">
+                Member since
+              </p>
+              <p className="mt-2 font-mono text-base font-semibold text-white">
+                {formatDate(paymentHistory.memberSince)}
+              </p>
+              <p className="mt-1 text-xs text-gray-400">Automatic billing records enabled</p>
             </div>
 
-            <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
-              <p className="text-sm text-slate-400">Plan expires</p>
-              <p className="text-xl font-semibold mt-2">
+            <div className="rounded-lg border border-white/10 bg-surface-950 p-4">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">
+                Plan expires
+              </p>
+              <p className="mt-2 font-mono text-base font-semibold text-white">
                 {paymentHistory.planExpiresAt ? formatDate(paymentHistory.planExpiresAt) : "--"}
               </p>
-              <p className="text-xs text-slate-500 mt-1">
+              <p className="mt-1 text-xs text-gray-400">
                 {paymentHistory.planExpiresAt
-                  ? (typeof paymentHistory.daysUntilExpiry === "number" && paymentHistory.daysUntilExpiry > 0
-                      ? `${formatDaysLabel(paymentHistory.daysUntilExpiry)} remaining`
-                      : "Renew to keep premium access")
+                  ? typeof paymentHistory.daysUntilExpiry === "number" && paymentHistory.daysUntilExpiry > 0
+                    ? `${formatDaysLabel(paymentHistory.daysUntilExpiry)} remaining`
+                    : "Renew to keep premium access"
                   : "Upgrade to unlock reminders"}
                 {paymentHistory.planExpiresAt && paymentHistory.reminderWindowInDays
-                  ? ` • Reminder ${paymentHistory.reminderWindowInDays} days prior`
+                  ? ` · Reminder ${paymentHistory.reminderWindowInDays} days prior`
                   : ""}
               </p>
             </div>
           </div>
 
           {paymentHistory.paymentInfo ? (
-            <div className="rounded-2xl border border-white/10 bg-white/5 p-4 space-y-2 text-sm text-slate-200">
-              <div className="flex items-center gap-2 text-slate-300 text-xs uppercase tracking-[0.3em]">
-                <ShieldCheck className="h-4 w-4 text-brand" />
+            <div className="space-y-1.5 rounded-lg border border-white/10 bg-surface-950 p-4 text-xs text-gray-300">
+              <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-gray-400">
+                <ShieldCheck className="h-3.5 w-3.5 text-brand-300" />
                 Last payment
               </div>
               <p>
-                <span className="text-slate-400">Payment ID:</span> {paymentHistory.paymentInfo.razorpay_payment_id}
+                <span className="text-gray-400">Payment ID:</span>{" "}
+                <span className="font-mono text-white">
+                  {paymentHistory.paymentInfo.razorpay_payment_id}
+                </span>
               </p>
               <p>
-                <span className="text-slate-400">Order ID:</span> {paymentHistory.paymentInfo.razorpay_order_id}
+                <span className="text-gray-400">Order ID:</span>{" "}
+                <span className="font-mono text-white">
+                  {paymentHistory.paymentInfo.razorpay_order_id}
+                </span>
               </p>
               <p>
-                <span className="text-slate-400">Date:</span> {formatDate(paymentHistory.paymentInfo.paymentDate)}
+                <span className="text-gray-400">Date:</span>{" "}
+                <span className="font-mono text-white">
+                  {formatDate(paymentHistory.paymentInfo.paymentDate)}
+                </span>
               </p>
             </div>
           ) : (
-            <div className="rounded-2xl border border-white/10 bg-white/5 p-4 text-sm text-slate-300">
+            <div className="rounded-lg border border-white/10 bg-surface-950 p-4 text-xs text-gray-400">
               No payments recorded yet. Complete your first upgrade to see the full audit trail here.
             </div>
           )}
-
-          <div className="flex justify-end">
-            <Button
-              variant="outline"
-              onClick={onClose}
-              className="border-white/20 text-black hover:bg-white/10 hover:text-white transition cursor-pointer"
-            >
-              {loading ? "Closing..." : "Close"}
-            </Button>
-          </div>
         </div>
-      </div>
-    </div>
+
+        <DialogFooter className="border-t border-white/10 bg-surface-950 px-6 py-3.5">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onClose}
+            className="h-8 rounded-md border-white/15 bg-surface-900 px-3 text-xs font-medium text-white hover:bg-white/5 shadow-none"
+          >
+            {loading ? "Closing..." : "Close"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 };
 

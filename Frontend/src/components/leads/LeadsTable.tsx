@@ -166,19 +166,12 @@ export default function LeadsTable({
                   </span>
                 </TableCell>
                 <TableCell className="px-3.5 py-2.5">
-                  <div className="flex items-center gap-1.5">
                     <span
-                      className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-medium ring-1 ring-inset ${verificationBadgeClass(verStatus)}`}
+                      className={`text-center ml-3 rounded-full px-2 py-0.5 text-[10px] font-medium ring-1 ring-inset ${verificationBadgeClass(verStatus)}`}
                       title={ver.reason || verStatus}
                     >
                       {verificationLabel(verStatus)}
                     </span>
-                    {verScore !== null && verScore !== undefined && verStatus !== "unknown" && (
-                      <span className={`text-[10px] font-mono font-semibold ${verificationScoreColor(verScore)}`}>
-                        {verScore}
-                      </span>
-                    )}
-                  </div>
                 </TableCell>
                 <TableCell className="px-3.5 py-2.5 text-gray-300 text-center font-mono text-xs">
                   {lead.emailsGeneratedCount ?? 0}

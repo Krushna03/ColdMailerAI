@@ -407,6 +407,7 @@ export default function LeadTimeline({
                               size="sm"
                               variant="outline"
                               disabled={isFollowUpBusy}
+                              aria-label="Delete follow-up"
                               onClick={() => onDeleteFollowUp?.(followUp._id)}
                               className="h-8 px-2.5 text-xs border border-red-500/30 bg-red-500/10 text-red-300 hover:bg-red-500/20"
                             >

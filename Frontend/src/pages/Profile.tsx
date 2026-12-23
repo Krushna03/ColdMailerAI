@@ -215,8 +215,8 @@ export default function Profile() {
         dispatch(login(updated));
       }
       toast({
-        title: "Display name updated",
-        description: `Your profile name is now set to "${displayName.trim()}".`,
+        title: "Display name saved locally",
+        description: `Updated on this browser to "${displayName.trim()}". Account-wide sync is not yet enabled.`,
       });
     } finally {
       setIsSavingName(false);
@@ -228,8 +228,8 @@ export default function Profile() {
     try {
       localStorage.setItem("coldmailer_preferences", JSON.stringify(preferences));
       toast({
-        title: "Preferences saved",
-        description: "Your outreach presets and AI writing options have been updated.",
+        title: "Preferences saved on this device",
+        description: "Saved in local browser storage only. Server-side enforcement is not yet active.",
       });
     } finally {
       setIsSavingPrefs(false);

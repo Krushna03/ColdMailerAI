@@ -53,9 +53,9 @@ function EmailHistoryCardComponent({
 
       {modifications && (
         <div className="px-4 pt-3">
-          <div className="bg-info border-l-4 border-blue-500 rounded-lg p-2.5">
-            <p className="text-xs text-blue-200">
-              <span className="font-semibold">Modifications:</span> {modifications}
+          <div className="border border-brand/25 bg-brand/5 rounded-lg p-2.5">
+            <p className="text-xs text-gray-300">
+              <span className="font-semibold text-brand-300">Modifications:</span> {modifications}
             </p>
           </div>
         </div>

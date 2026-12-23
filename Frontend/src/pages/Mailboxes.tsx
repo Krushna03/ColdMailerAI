@@ -421,7 +421,7 @@ export default function Mailboxes() {
             variant="outline"
             onClick={handleConnectGmail}
             disabled={isOAuthRedirecting}
-            className="h-8.5 px-3 text-xs sm:text-[12px] font-medium rounded-md border border-white/15 bg-surface-900 text-white hover:bg-white/5 transition-colors hover:text-white"
+            className="h-9 px-3 text-xs sm:text-[12px] font-medium rounded-md border border-white/15 bg-surface-900 text-white hover:bg-white/5 transition-colors hover:text-white"
           >
             <GoogleIcon className="h-3 w-3" />
             Connect Gmail
@@ -432,7 +432,7 @@ export default function Mailboxes() {
             variant="outline"
             onClick={handleConnectOutlook}
             disabled={isOAuthRedirecting}
-            className="h-8.5 px-3 text-xs sm:text-[12px] font-medium rounded-md border border-white/15 bg-surface-900 text-white hover:bg-white/5 transition-colors hover:text-white"
+            className="h-9 px-3 text-xs sm:text-[12px] font-medium rounded-md border border-white/15 bg-surface-900 text-white hover:bg-white/5 transition-colors hover:text-white"
           >
             <OutlookIcon className="h-3 w-3" />
             Connect Outlook
@@ -441,7 +441,7 @@ export default function Mailboxes() {
           <Button
             type="button"
             onClick={() => setSmtpModalOpen(true)}
-            className="h-8.5 px-3.5 text-xs sm:text-[12px] rounded-md bg-brand text-white hover:bg-brand-400 font-medium shadow-none transition-colors flex items-center gap-1.5 hover:text-white"
+            className="h-9 px-3.5 text-xs sm:text-[12px] rounded-md bg-brand text-white hover:bg-brand-400 font-medium shadow-none transition-colors flex items-center gap-1.5 hover:text-white"
           >
             <Server className="h-3 w-3" />
             Connect SMTP
@@ -465,11 +465,6 @@ export default function Mailboxes() {
             <p className="text-sm sm:text-base font-semibold text-white tracking-tight font-mono">
               {totalMailboxes}
             </p>
-            {totalMailboxes > 0 && (
-              <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium bg-white/10 text-white ring-1 ring-inset ring-white/20 font-sans">
-                {activeCount} active
-              </span>
-            )}
           </div>
           <p className="mt-1 text-xs text-gray-400">
             Emails sent automatically in rotation
@@ -522,9 +517,6 @@ export default function Mailboxes() {
             <p className="text-sm sm:text-base font-semibold text-white tracking-tight font-mono">
               {avgHealth}%
             </p>
-            <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium bg-white/10 text-white ring-1 ring-inset ring-white/20 font-sans">
-              {avgHealth >= 90 ? "Optimal" : avgHealth >= 70 ? "Good" : "Action Needed"}
-            </span>
           </div>
           <p className="mt-1 text-xs text-gray-400">
             Tracks inbox reputation continuously
@@ -564,9 +556,6 @@ export default function Mailboxes() {
               Accounts actively used to send your outreach emails
             </p>
           </div>
-          <span className="text-xs text-gray-400 font-mono bg-surface-900 border border-white/10 px-2.5 py-1 rounded-md">
-            {mailboxes.length} {mailboxes.length === 1 ? "account" : "accounts"} connected
-          </span>
         </div>
 
         {mailboxes.length === 0 ? (
@@ -707,19 +696,6 @@ export default function Mailboxes() {
                         </p>
                       </div>
                     </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span
-                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset capitalize ${mailbox.status === "active"
-                          ? "bg-emerald-500/15 text-emerald-300 ring-emerald-500/30"
-                          : mailbox.status === "paused"
-                            ? "bg-amber-500/15 text-amber-300 ring-amber-500/30"
-                            : "bg-rose-500/15 text-rose-300 ring-rose-500/30"
-                          }`}
-                      >
-                        {mailbox.status}
-                      </span>
-                    </div>
                   </div>
 
                   {/* Quota & Health Section */}
@@ -778,7 +754,7 @@ export default function Mailboxes() {
                             type="button"
                             size="sm"
                             onClick={() => handleActionByType(errorDetails.actionType, mailbox)}
-                            className="h-8 gap-1.5 rounded-md bg-brand-600 px-3 text-xs font-semibold text-white hover:bg-brand-400 shadow-none transition"
+                            className="h-8 gap-1.5 rounded-md bg-brand px-3 text-xs font-semibold text-white hover:bg-brand-400 shadow-none transition"
                           >
                             {mailbox.provider === "gmail" ? (
                               <GoogleIcon className="h-3.5 w-3.5" />
@@ -815,12 +791,12 @@ export default function Mailboxes() {
                       >
                         {mailbox.status === "paused" ? (
                           <>
-                            <PlayCircle className="h-3.5 w-3.5 text-emerald-400" />
+                            <PlayCircle className="h-3.5 w-3.5 text-gray-300" />
                             Resume
                           </>
                         ) : (
                           <>
-                            <PauseCircle className="h-3.5 w-3.5 text-amber-400" />
+                            <PauseCircle className="h-3.5 w-3.5 text-gray-300" />
                             Pause
                           </>
                         )}
@@ -844,7 +820,7 @@ export default function Mailboxes() {
                         size="sm"
                         variant="outline"
                         onClick={() => promptDelete(mailbox)}
-                        className="h-7 w-7 p-0 rounded-md border border-red-500/30 bg-red-500/10 text-red-400 hover:bg-red-500/20 hover:text-red-300 transition-colors"
+                        className="h-7 w-7 p-0 rounded-md border border-gray-500/30 bg-gray-500/10 text-red-500 hover:bg-gray-500/20 hover:text-gray-300 transition-colors"
                         title="Disconnect Account"
                       >
                         <Trash2 className="h-3 w-3" />
@@ -1010,8 +986,17 @@ export default function Mailboxes() {
                         ].map((item) => (
                           <div
                             key={item.key}
-                            className="group relative rounded-md bg-white/[0.04] border border-white/[0.06] px-2.5 py-2 cursor-pointer hover:bg-white/[0.07] transition-colors"
+                            role="button"
+                            tabIndex={0}
+                            aria-label={`Copy ${item.label}: ${item.value}`}
+                            className="group relative rounded-md bg-white/[0.04] border border-white/[0.06] px-2.5 py-2 cursor-pointer hover:bg-white/[0.07] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50"
                             onClick={() => copyToClipboard(item.value, item.key)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                copyToClipboard(item.value, item.key);
+                              }
+                            }}
                             title={`Click to copy: ${item.value}`}
                           >
                             <div className="text-[10px] uppercase tracking-wider text-gray-500 mb-0.5">{item.label}</div>

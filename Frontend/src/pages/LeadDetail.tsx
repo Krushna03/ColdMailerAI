@@ -372,7 +372,7 @@ export default function LeadDetail() {
               onChange={(e) => setInstructions(e.target.value)}
               disabled={generateBatch.isPending || !!activeJobId}
               placeholder="Mention our new pricing, ask for a 15-min intro…"
-              className="min-h-[160px] border-white/15 bg-surface-900 text-white placeholder:text-gray-500 focus-visible:border-brand focus-visible:ring-1 focus-visible:ring-brand/20 focus-visible:ring-offset-0 text-xs sm:text-sm"
+              className="min-h-[160px] border-white/15 bg-surface-900 text-white placeholder:text-gray-500 focus-visible:border-brand focus-visible:ring-1 focus-visible:ring-brand/20 focus-visible:ring-offset-0 text-xs md:text-xs"
             />
             <DialogFooter className="gap-2 border-t border-white/10 px-0 pb-0 pt-4 sm:space-x-0">
               <DialogClose asChild>

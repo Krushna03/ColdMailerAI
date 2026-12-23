@@ -211,6 +211,7 @@ export default function Sidebar() {
                       variant="ghost"
                       size="sm"
                       disabled={isGenerating}
+                      aria-label="Email options"
                       className="h-8 w-6 p-0 text-slate-400 hover:text-white hover:bg-white/20 opacity-0 group-hover:opacity-100 transition-opacity disabled:opacity-30 disabled:cursor-not-allowed"
                     >
                       <MoreVertical className="h-4 w-4" />

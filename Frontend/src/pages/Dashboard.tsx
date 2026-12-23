@@ -63,19 +63,19 @@ export default function Dashboard() {
   const summaryCards = [
     {
       label: "Total contacts",
-      value: leadsLoading ? "—" : firstLeadPage?.total ?? 0,
+      value: leadsLoading ? null : firstLeadPage?.total ?? 0,
       detail: "Saved in your list",
       icon: Users,
     },
     {
       label: "Generated this month",
-      value: usageLoading ? "—" : used,
+      value: usageLoading ? null : used,
       detail: resetLabel || "Monthly email drafts created",
       icon: Mail,
     },
     {
       label: "Remaining quota",
-      value: usageLoading ? "—" : remaining,
+      value: usageLoading ? null : remaining,
       detail:
         typeof limit === "number"
           ? `of ${limit} monthly${resetLabel ? ` · ${resetLabel}` : ""}`
@@ -111,7 +111,7 @@ export default function Dashboard() {
         </NavLink>
       </section>
 
-      <section className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4 -mt-5!">
+      <section className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
         {summaryCards.map((card) => {
           const SummaryIcon = card.icon;
           return (
@@ -125,7 +125,11 @@ export default function Dashboard() {
                   <SummaryIcon className="h-3.5 w-3.5" />
                 </span>
               </div>
-              <p className="mt-2 text-xl sm:text-[15px] font-semibold text-white tracking-tight font-mono">{card.value}</p>
+              {card.value === null ? (
+                <div className="mt-2.5 h-6 w-20 animate-pulse rounded bg-white/10" aria-label="Loading metric" />
+              ) : (
+                <p className="mt-2 text-base sm:text-lg font-semibold text-white tracking-tight font-mono tabular-nums">{card.value}</p>
+              )}
               <p className="mt-1 text-xs text-gray-400">{card.detail}</p>
             </article>
           );
@@ -168,12 +172,13 @@ export default function Dashboard() {
               <p className="p-4 text-xs sm:text-sm text-red-400">Could not load contacts.</p>
             ) : recentLeads.length ? (
               recentLeads.map((lead: any) => (
-                <div
+                <NavLink
                   key={lead._id}
-                  className="flex min-w-0 items-center justify-between gap-4 px-5 py-3 hover:bg-white/5 transition-colors"
+                  to={`/dashboard/leads/${lead._id}`}
+                  className="group flex min-w-0 items-center justify-between gap-4 px-5 py-3 hover:bg-white/5 transition-colors"
                 >
                   <div className="min-w-0">
-                    <p className="truncate text-xs sm:text-sm font-medium text-white">{lead.name}</p>
+                    <p className="truncate text-xs sm:text-sm font-medium text-white group-hover:text-brand-300 transition-colors">{lead.name}</p>
                     <p className="truncate text-xs text-gray-400">
                       {[getLeadJobTitle(lead), getLeadCompanyName(lead.company)].filter(Boolean).join(" at ") || "No company listed"}
                     </p>
@@ -181,7 +186,7 @@ export default function Dashboard() {
                   <span className="min-w-0 truncate text-xs sm:text-[13px] text-gray-400 font-mono">
                     {lead.email || "—"}
                   </span>
-                </div>
+                </NavLink>
               ))
             ) : (
               <p className="p-4 text-xs sm:text-sm text-gray-400">No contacts found yet. Add or import your first contact.</p>

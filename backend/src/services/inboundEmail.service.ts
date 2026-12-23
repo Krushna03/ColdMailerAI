@@ -421,7 +421,17 @@ export async function listInboundEmailsService({
   if (leadId) query.leadId = new Types.ObjectId(String(leadId));
   if (sequenceId) query.sequenceId = new Types.ObjectId(String(sequenceId));
   if (mailboxId) query.mailboxId = new Types.ObjectId(String(mailboxId));
-  if (category && category !== "all") query["classification.category"] = category;
+  if (category && category !== "all") {
+    const categories = String(category)
+      .split(",")
+      .map((c) => c.trim())
+      .filter(Boolean);
+    if (categories.length > 1) {
+      query["classification.category"] = { $in: categories };
+    } else if (categories.length === 1) {
+      query["classification.category"] = categories[0];
+    }
+  }
   if (isRead !== undefined && isRead !== "all") {
     query.isRead = isRead === true || isRead === "true";
   }

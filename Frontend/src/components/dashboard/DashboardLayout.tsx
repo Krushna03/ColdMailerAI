@@ -86,7 +86,7 @@ function DashboardLayoutContent() {
             <Menu className="h-5 w-5" />
           </button>
           <div className="min-w-0">
-            <h1 className="truncate text-base font-semibold text-white tracking-tight">{title}</h1>
+            <span className="block truncate text-base font-semibold text-white tracking-tight">{title}</span>
             <p className="hidden truncate text-xs text-gray-400 sm:block font-normal">
               Welcome back{user?.username ? `, ${user.username}` : ""}
             </p>
@@ -100,7 +100,8 @@ function DashboardLayoutContent() {
               type="button"
               onClick={toggleTheme}
               title={theme === "light" ? "Switch to Dark theme" : "Switch to White theme"}
-              aria-label="Toggle theme"
+              aria-label={theme === "light" ? "Switch to Dark theme" : "Switch to White theme"}
+              aria-pressed={theme === "dark"}
               className="flex h-8 w-8 items-center justify-center rounded-md border border-white/10 bg-white/5 text-gray-400 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
             >
               {theme === "light" ? (

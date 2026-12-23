@@ -430,6 +430,7 @@ export default function LeadProfileForm({
                 <span>{tag}</span>
                 <button
                   type="button"
+                  aria-label={`Remove tag ${tag}`}
                   onClick={() => handleRemoveTag(tag)}
                   className="hover:text-red-400 transition-colors"
                 >
@@ -490,6 +491,7 @@ export default function LeadProfileForm({
                 </div>
                 <button
                   type="button"
+                  aria-label={`Remove field ${k}`}
                   onClick={() => handleRemoveCustomField(k)}
                   className="text-gray-400 hover:text-red-400 transition-colors ml-2"
                 >

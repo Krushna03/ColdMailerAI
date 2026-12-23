@@ -282,7 +282,7 @@ body.dashboard-light .bg-surface-700\/40 {
 }
 
 .dashboard-light .text-gray-500 {
-  color: #9ca3af !important;
+  color: #6b7280 !important;
 }
 
 /* Brand links on light mode (high-contrast electric purple) */
@@ -379,8 +379,34 @@ body.dashboard-light [role="checkbox"][data-state="indeterminate"] {
 }
 
 /* Background overlays & hovers */
-.dashboard-light .bg-white\/5 {
-  background-color: rgba(15, 23, 42, 0.04) !important;
+.dashboard-light .bg-white\/5,
+.dashboard-light .bg-white\/\[0\.02\],
+.dashboard-light .bg-white\/\[0\.03\],
+.dashboard-light .bg-white\/\[0\.04\] {
+  background-color: rgba(17, 24, 39, 0.03) !important;
+}
+
+.dashboard-light .bg-white\/\[0\.06\],
+.dashboard-light .bg-white\/\[0\.07\],
+.dashboard-light .bg-white\/\[0\.08\] {
+  background-color: rgba(17, 24, 39, 0.05) !important;
+}
+
+.dashboard-light .border-white\/\[0\.06\],
+.dashboard-light .border-white\/\[0\.08\] {
+  border-color: #eef0f3 !important;
+}
+
+.dashboard-light .hover\:bg-white\/\[0\.02\]:hover,
+.dashboard-light .hover\:bg-white\/\[0\.03\]:hover,
+.dashboard-light .hover\:bg-white\/\[0\.04\]:hover,
+.dashboard-light .hover\:bg-white\/\[0\.07\]:hover {
+  background-color: rgba(17, 24, 39, 0.035) !important;
+}
+
+.dashboard-light .bg-black\/60,
+body.dashboard-light .bg-black\/60 {
+  background-color: rgba(15, 23, 42, 0.45) !important;
 }
 
 .dashboard-light .bg-white\/10 {
@@ -479,10 +505,72 @@ body.dashboard-light [role="checkbox"][data-state="indeterminate"] {
 }
 
 .dashboard-light .bg-amber-400\/10,
-.dashboard-light .bg-yellow-400\/10 {
+.dashboard-light .bg-amber-500\/10,
+.dashboard-light .bg-yellow-400\/10,
+.dashboard-light .bg-yellow-500\/10 {
   background-color: #fefce8 !important;
   color: #b45309 !important;
   border-color: #fde68a !important;
+}
+
+.dashboard-light .text-amber-200,
+.dashboard-light .text-amber-300,
+.dashboard-light .text-amber-400 {
+  color: #b45309 !important;
+}
+
+.dashboard-light .text-red-200 {
+  color: #b91c1c !important;
+}
+
+.dashboard-light .bg-blue-500\/10,
+.dashboard-light .bg-sky-500\/10 {
+  background-color: #eff6ff !important;
+  color: #1d4ed8 !important;
+  border-color: #bfdbfe !important;
+}
+
+.dashboard-light .text-blue-200,
+.dashboard-light .text-blue-300,
+.dashboard-light .text-blue-400,
+.dashboard-light .text-sky-300,
+.dashboard-light .text-sky-400 {
+  color: #1d4ed8 !important;
+}
+
+.dashboard-light .bg-orange-500\/10 {
+  background-color: #fff7ed !important;
+  color: #c2410c !important;
+  border-color: #fed7aa !important;
+}
+
+.dashboard-light .text-orange-300,
+.dashboard-light .text-orange-400 {
+  color: #c2410c !important;
+}
+
+.dashboard-light .bg-rose-500\/10 {
+  background-color: #fff1f2 !important;
+  color: #be123c !important;
+  border-color: #fecdd3 !important;
+}
+
+.dashboard-light .text-rose-300,
+.dashboard-light .text-rose-400 {
+  color: #be123c !important;
+}
+
+.dashboard-light .bg-purple-500\/10,
+.dashboard-light .bg-purple-500\/15 {
+  background-color: #f4f1ff !important;
+  color: #6d28d9 !important;
+  border-color: #e4defc !important;
+}
+
+.dashboard-light .text-purple-200,
+.dashboard-light .text-purple-300,
+.dashboard-light .text-purple-400 {
+  color: #6d28d9 !important;
 }
 
 /* Sidebar Navigation Items in Light Mode */

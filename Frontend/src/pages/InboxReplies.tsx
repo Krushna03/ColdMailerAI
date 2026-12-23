@@ -25,6 +25,7 @@ import {
   Lightbulb,
   CornerUpLeft,
   ChevronDown,
+  Send,
   X,
 } from "lucide-react";
 import Seo from "../components/common/Seo";
@@ -59,7 +60,10 @@ import {
   ThreadSentMessage,
 } from "../hooks/useInbound";
 import { useLeads } from "../hooks/useLeads";
+import { useMailboxes } from "../hooks/useMailboxes";
 import { useConversationAIDrafts } from "../hooks/useAIIntelligence";
+import { useToast } from "../hooks/use-toast";
+import { api } from "../utils";
 import { InboundEmail, ReplyCategory } from "../types/inbound";
 import { ContextualAIGeneratorModal } from "../components/email/ContextualAIGeneratorModal";
 
@@ -198,6 +202,16 @@ export default function InboxReplies() {
   const [showQuotedThread, setShowQuotedThread] = useState(false);
   const [showSummaryCard, setShowSummaryCard] = useState(true);
   const [copiedBody, setCopiedBody] = useState(false);
+  const [quickReplyOpen, setQuickReplyOpen] = useState(false);
+  const [quickReplyText, setQuickReplyText] = useState("");
+  const [quickReplyMailboxId, setQuickReplyMailboxId] = useState("");
+  const [isSendingQuickReply, setIsSendingQuickReply] = useState(false);
+  const { toast } = useToast();
+  const { data: allMailboxes = [] } = useMailboxes();
+  const activeMailboxes = useMemo(
+    () => allMailboxes.filter((m) => m.status === "active"),
+    [allMailboxes]
+  );
 
   useEffect(() => {
     if (urlEmailId) {
@@ -217,8 +231,8 @@ export default function InboxReplies() {
   // Determine query parameters based on active tab & category select
   const queryCategory = useMemo(() => {
     if (selectedCategory !== "all") return selectedCategory;
-    if (selectedFilterTab === "opportunities") return "interested";
-    if (selectedFilterTab === "objections") return "objection";
+    if (selectedFilterTab === "opportunities") return "interested,meeting_request";
+    if (selectedFilterTab === "objections") return "objection,wrong_person";
     return undefined;
   }, [selectedCategory, selectedFilterTab]);
 
@@ -482,6 +496,57 @@ export default function InboxReplies() {
     setSimulateModalOpen(false);
   };
 
+  const handleQuickReplySend = async () => {
+    if (!activeEmail) return;
+    const body = quickReplyText.trim();
+    if (!body) return;
+    const targetMailboxId =
+      quickReplyMailboxId ||
+      (activeMailboxes.find((m) => m.isDefault) || activeMailboxes[0])?._id;
+    if (!targetMailboxId) {
+      toast({
+        title: "No active mailbox",
+        description: "Connect an active email account before replying.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const baseSubject = (activeEmail.subject || "Follow-up").trim();
+    const replySubject = /^re:/i.test(baseSubject) ? baseSubject : `Re: ${baseSubject}`;
+    const escapedHtml = body
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/\n/g, "<br/>");
+
+    setIsSendingQuickReply(true);
+    try {
+      await api.post(`/api/v1/mailboxes/${targetMailboxId}/send`, {
+        to: activeEmail.from.email,
+        subject: replySubject,
+        text: body,
+        html: `<p>${escapedHtml}</p>`,
+        leadId: activeEmail.leadId?._id || undefined,
+      });
+      toast({
+        title: "Reply sent",
+        description: `Sent to ${activeEmail.from.email}.`,
+      });
+      setQuickReplyText("");
+      setQuickReplyOpen(false);
+      refetchEmails();
+    } catch (err: any) {
+      toast({
+        title: "Failed to send reply",
+        description: err?.response?.data?.message || err.message || "Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSendingQuickReply(false);
+    }
+  };
+
   return (
     <div className="min-w-0 max-w-full space-y-4 font-sans">
       <Seo
@@ -507,6 +572,7 @@ export default function InboxReplies() {
             size="sm"
             onClick={handleRefresh}
             disabled={isEmailsFetching}
+            title="Reload saved replies from ColdMailerAI"
             className="h-8 px-3 text-xs sm:text-[13px] font-medium rounded-md border border-white/15 bg-surface-900 text-white hover:bg-white/5 transition-colors shadow-none inline-flex items-center gap-1.5"
           >
             <RefreshCw
@@ -523,6 +589,7 @@ export default function InboxReplies() {
             size="sm"
             onClick={() => syncRepliesMutation.mutate()}
             disabled={syncRepliesMutation.isPending}
+            title="Check Gmail/Outlook now for new incoming replies"
             className="h-8 px-3 text-xs sm:text-[13px] font-medium rounded-md border border-brand/30 bg-brand/10 text-brand-300 hover:bg-brand/20 transition-colors shadow-none inline-flex items-center gap-1.5"
           >
             <RefreshCw
@@ -714,8 +781,17 @@ export default function InboxReplies() {
                 return (
                   <div
                     key={thread.key}
+                    role="button"
+                    tabIndex={0}
+                    aria-pressed={isSelected}
                     onClick={() => handleSelectThread(thread)}
-                    className={`p-3.5 cursor-pointer transition-colors border-l-2 relative ${
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        handleSelectThread(thread);
+                      }
+                    }}
+                    className={`p-3.5 cursor-pointer transition-colors border-l-2 relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/50 ${
                       isSelected
                         ? "bg-white/5 border-brand"
                         : "border-transparent hover:bg-white/[0.03]"
@@ -807,11 +883,11 @@ export default function InboxReplies() {
                       {activeEmail.from.name || activeEmail.from.email}
                     </span>
                     <span
-                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9.5px] font-medium border ${
-                        CATEGORY_CONFIG[activeEmail.classification?.category]?.badgeClass || "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium border ${
+                        CATEGORY_CONFIG[activeEmail.classification?.category]?.badgeClass || CATEGORY_CONFIG.unknown.badgeClass
                       }`}
                     >
-                      <span>{CATEGORY_CONFIG[activeEmail.classification?.category]?.label || "Interested"}</span>
+                      <span>{CATEGORY_CONFIG[activeEmail.classification?.category]?.label || CATEGORY_CONFIG.unknown.label}</span>
                     </span>
                   </div>
                   <div className="flex items-center gap-1.5 text-[11px] text-gray-400 truncate mt-0.5">
@@ -986,13 +1062,24 @@ export default function InboxReplies() {
                         }`}
                       >
                         <div
+                          role={!isLatestMsg ? "button" : undefined}
+                          tabIndex={!isLatestMsg ? 0 : undefined}
+                          aria-expanded={!isLatestMsg ? true : undefined}
                           onClick={() => {
                             if (!isLatestMsg) {
                               setExpandedMessageIds((prev) => ({ ...prev, [msg._id]: false }));
                             }
                           }}
+                          onKeyDown={(e) => {
+                            if (!isLatestMsg && (e.key === "Enter" || e.key === " ")) {
+                              e.preventDefault();
+                              setExpandedMessageIds((prev) => ({ ...prev, [msg._id]: false }));
+                            }
+                          }}
                           className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-white/10 ${
-                            !isLatestMsg ? "cursor-pointer" : ""
+                            !isLatestMsg
+                              ? "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50 rounded-sm"
+                              : ""
                           }`}
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
@@ -1054,26 +1141,134 @@ export default function InboxReplies() {
                 </div>
               </div>
 
-              {/* Docked Follow-Up Bar */}
-              <div className="px-4 py-2.5 border-t border-white/10 bg-surface-950 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shrink-0">
-                <div className="flex items-center gap-2 text-[11px] text-gray-400 min-w-0">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shrink-0" />
-                  <span className="truncate">
-                    Ready to follow up with{" "}
-                    <strong className="text-white font-semibold">
-                      {activeEmail.from.name || activeEmail.from.email}
-                    </strong>
-                  </span>
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => setAiReplyModalOpen(true)}
-                  className="h-7 px-3 text-[11px] font-semibold rounded-md bg-brand text-white hover:bg-brand-400 transition shadow-none inline-flex items-center gap-1.5 shrink-0"
-                >
-                  <Sparkles className="h-3 w-3" />
-                  Open AI Reply Composer
-                </Button>
+              {/* Docked Inline Quick Reply Composer & Follow-Up Bar */}
+              <div className="border-t border-white/10 bg-surface-950 shrink-0">
+                {quickReplyOpen ? (
+                  <div className="p-3 space-y-2.5">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <span className="text-[11px] text-gray-400 truncate">
+                        Replying to{" "}
+                        <span className="font-mono text-white">{activeEmail.from.email}</span>
+                      </span>
+                      {activeMailboxes.length > 0 ? (
+                        <Select
+                          value={
+                            quickReplyMailboxId ||
+                            (activeMailboxes.find((m) => m.isDefault) || activeMailboxes[0])?._id ||
+                            ""
+                          }
+                          onValueChange={setQuickReplyMailboxId}
+                          disabled={isSendingQuickReply}
+                        >
+                          <SelectTrigger className="h-7 w-full sm:w-56 bg-surface-900 border-white/15 text-[11px] [&>span]:text-[11px] text-white rounded-md">
+                            <SelectValue placeholder="From mailbox..." />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {activeMailboxes.map((mb) => (
+                              <SelectItem key={mb._id} value={mb._id} className="text-xs font-mono">
+                                {mb.email} ({mb.sentToday}/{mb.dailyLimit})
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      ) : (
+                        <span className="text-[11px] text-amber-400">No active mailbox</span>
+                      )}
+                    </div>
+
+                    <Textarea
+                      value={quickReplyText}
+                      onChange={(e) => setQuickReplyText(e.target.value)}
+                      onKeyDown={(e) => {
+                        if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                          e.preventDefault();
+                          handleQuickReplySend();
+                        }
+                      }}
+                      disabled={isSendingQuickReply}
+                      placeholder="Write a quick reply... (Ctrl+Enter to send)"
+                      rows={3}
+                      className="min-h-[72px] rounded-md border-white/15 bg-surface-900 text-xs md:text-xs text-white placeholder:text-gray-500 resize-none"
+                    />
+
+                    <div className="flex items-center justify-between gap-2">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setQuickReplyOpen(false)}
+                        disabled={isSendingQuickReply}
+                        className="h-7 px-2.5 text-[11px] text-gray-400 hover:text-white"
+                      >
+                        Cancel
+                      </Button>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setAiReplyModalOpen(true)}
+                          disabled={isSendingQuickReply}
+                          className="h-7 px-2.5 text-[11px] font-medium rounded-md border-white/15 bg-surface-900 text-white hover:bg-white/5 shadow-none inline-flex items-center gap-1"
+                        >
+                          <Sparkles className="h-3 w-3 text-brand-300" />
+                          Draft with AI
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={handleQuickReplySend}
+                          disabled={
+                            isSendingQuickReply ||
+                            !quickReplyText.trim() ||
+                            activeMailboxes.length === 0
+                          }
+                          className="h-7 px-3 text-[11px] font-semibold rounded-md bg-brand text-white hover:bg-brand-400 shadow-none inline-flex items-center gap-1.5"
+                        >
+                          {isSendingQuickReply ? (
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                          ) : (
+                            <Send className="h-3 w-3" />
+                          )}
+                          Send Reply
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div className="flex items-center gap-2 text-[11px] text-gray-400 min-w-0">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shrink-0" />
+                      <span className="truncate">
+                        Ready to follow up with{" "}
+                        <strong className="text-white font-semibold">
+                          {activeEmail.from.name || activeEmail.from.email}
+                        </strong>
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setQuickReplyOpen(true)}
+                        className="h-7 px-3 text-[11px] font-medium rounded-md border-white/15 bg-surface-900 text-white hover:bg-white/5 shadow-none inline-flex items-center gap-1.5"
+                      >
+                        <CornerUpLeft className="h-3 w-3 text-gray-400" />
+                        Quick Reply
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => setAiReplyModalOpen(true)}
+                        className="h-7 px-3 text-[11px] font-semibold rounded-md bg-brand text-white hover:bg-brand-400 transition shadow-none inline-flex items-center gap-1.5"
+                      >
+                        <Sparkles className="h-3 w-3" />
+                        Draft with AI
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </div>
             </>
           ) : (

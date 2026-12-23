@@ -251,7 +251,7 @@ export default function BatchHistory() {
   };
 
   return (
-    <div className="flex flex-col gap-5 h-[calc(100vh-6rem)] font-sans">
+    <div className="flex flex-col gap-5 h-auto lg:h-[calc(100vh-6rem)] font-sans">
       <Seo title="Bulk Email History" path="/dashboard/batches" noIndex />
 
       {/* Page Header */}
@@ -284,11 +284,11 @@ export default function BatchHistory() {
           </p>
         </div>
       ) : (
-        <div className="flex flex-1 gap-4 overflow-hidden min-h-0">
+        <div className="flex flex-1 flex-col lg:flex-row gap-4 lg:overflow-hidden min-h-0">
           {/* Left Column: History List */}
           <div
             ref={sidebarScrollRef}
-            className="w-full lg:w-[320px] shrink-0 flex flex-col gap-3 overflow-y-auto custom-scroll pr-1"
+            className="w-full lg:w-[320px] max-h-[320px] lg:max-h-none shrink-0 flex flex-col gap-3 overflow-y-auto custom-scroll pr-1"
           >
             <div className="text-[11px] font-semibold uppercase tracking-wider text-gray-500 px-1">
               Past Runs ({jobsList.length})
@@ -439,6 +439,9 @@ export default function BatchHistory() {
                     <p className="mt-1 text-lg font-semibold text-red-400 font-mono">
                       {(selectedJob.failureCount ?? selectedJob.failedCount ?? 0) + (selectedJob.sendFailedCount ?? 0)}
                     </p>
+                    <p className="mt-0.5 text-[10px] font-mono text-gray-400">
+                      {selectedJob.failureCount ?? selectedJob.failedCount ?? 0} draft · {selectedJob.sendFailedCount ?? 0} send
+                    </p>
                   </div>
                 </div>
 
@@ -582,7 +585,7 @@ export default function BatchHistory() {
           </DialogHeader>
 
           <div className="flex-1 overflow-y-auto p-6 space-y-3">
-            <div className="rounded-md border border-white/10 bg-surface-950 p-4 font-mono text-xs leading-relaxed whitespace-pre-wrap select-text scrollbar-thin text-gray-200">
+            <div className="rounded-md border border-white/10 bg-surface-950 p-4 font-sans text-xs leading-relaxed whitespace-pre-wrap select-text scrollbar-thin text-gray-200">
               {selectedResult?.generatedEmail || "No draft content available."}
             </div>
           </div>

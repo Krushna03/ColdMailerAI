@@ -247,6 +247,7 @@ export default function BatchGenerateDialog({
                             type="button"
                             variant="ghost"
                             size="sm"
+                            aria-label={`Remove ${lead.name || "contact"}`}
                             onClick={() => removeLead(lead._id)}
                             className="text-gray-400 hover:bg-white/10 hover:text-red-500"
                           >

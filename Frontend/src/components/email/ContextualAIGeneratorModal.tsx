@@ -107,9 +107,9 @@ export function ContextualAIGeneratorModal({
   const [campaignGoal, setCampaignGoal] = useState("Book a 15-minute product walkthrough");
   const [callToAction, setCallToAction] = useState("Are you free for 10 minutes next Tuesday?");
   const [tone, setTone] = useState("professional");
-  const [senderName, setSenderName] = useState("Sales Specialist");
-  const [senderCompany, setSenderCompany] = useState("ColdMailer AI");
-  const [senderValueProp, setSenderValueProp] = useState("Increase email deliverability to 98% with automated warmup and mailbox rotation.");
+  const [senderName, setSenderName] = useState("");
+  const [senderCompany, setSenderCompany] = useState("");
+  const [senderValueProp, setSenderValueProp] = useState("");
   const [stepType, setStepType] = useState("cold_outreach");
   const [stepOrder, setStepOrder] = useState(1);
   const [specialInstructions, setSpecialInstructions] = useState("");
@@ -228,8 +228,13 @@ export function ContextualAIGeneratorModal({
   const { planUsage } = usePlanUsage();
   const { data: mailboxesData } = useMailboxes();
   const sendEmailMutation = useSendGeneratedEmail();
-  const mailboxes = mailboxesData || [];
+  const mailboxes = (mailboxesData || []).filter((mb: any) => mb.status === "active");
   const [selectedMailboxId, setSelectedMailboxId] = useState<string>("");
+  const [confirmingSend, setConfirmingSend] = useState(false);
+
+  const activeSelectedMailbox = mailboxes.find(
+    (mb: any) => mb._id === (selectedMailboxId || mailboxes[0]?._id)
+  );
 
   const maxRegenerations: number | null =
     (planUsage as any)?.capabilities?.maxRegenerationsPerEmail ?? null;
@@ -872,50 +877,89 @@ export function ContextualAIGeneratorModal({
                     <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
                       {mailboxes.length > 0 ? (
                         <Select
-                          disabled={isGenerating}
+                          disabled={isGenerating || sendEmailMutation.isPending}
                           value={selectedMailboxId || mailboxes[0]?._id}
-                          onValueChange={setSelectedMailboxId}
+                          onValueChange={(val) => {
+                            setSelectedMailboxId(val);
+                            setConfirmingSend(false);
+                          }}
                         >
-                          <SelectTrigger className="h-8 w-full sm:w-60 bg-surface-900 border-white/15 text-xs [&>span]:text-xs text-white rounded-md">
-                            <SelectValue placeholder="Select account..." />
+                          <SelectTrigger className="h-8 w-full sm:w-64 bg-surface-900 border-white/15 text-xs [&>span]:text-xs text-white rounded-md">
+                            <SelectValue placeholder="Select active account..." />
                           </SelectTrigger>
                           <SelectContent className="bg-surface-900 border-white/15 text-white max-h-56">
                             {mailboxes.map((mb: any) => (
                               <SelectItem key={mb._id} value={mb._id} className="text-xs font-mono">
-                                {mb.email} ({mb.provider.toUpperCase()})
+                                {mb.email} ({mb.sentToday ?? 0}/{mb.dailyLimit ?? "—"} today)
                               </SelectItem>
                             ))}
                           </SelectContent>
                         </Select>
                       ) : (
-                        <span className="text-[11px] text-amber-400">No email account connected</span>
+                        <span className="text-[11px] text-amber-400">No active email account connected</span>
                       )}
 
-                      <Button
-                        type="button"
-                        onClick={handleSendViaMailbox}
-                        disabled={
-                          isGenerating ||
-                          sendEmailMutation.isPending ||
-                          mailboxes.length === 0 ||
-                          !leadEmail
-                        }
-                        className="h-8 bg-brand text-white hover:bg-brand-400 text-xs font-semibold px-3 shadow-none rounded-md gap-1.5"
-                      >
-                        {sendEmailMutation.isPending ? (
-                          <>
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            Sending...
-                          </>
-                        ) : (
-                          <>
-                            <Send className="h-3.5 w-3.5" />
-                            Send Email
-                          </>
-                        )}
-                      </Button>
+                      {confirmingSend ? (
+                        <div className="flex items-center gap-1.5">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setConfirmingSend(false)}
+                            disabled={sendEmailMutation.isPending}
+                            className="h-8 px-2.5 text-xs border-white/15 bg-surface-900 text-white hover:bg-white/5 rounded-md shadow-none"
+                          >
+                            Cancel
+                          </Button>
+                          <Button
+                            type="button"
+                            onClick={async () => {
+                              await handleSendViaMailbox();
+                              setConfirmingSend(false);
+                            }}
+                            disabled={isGenerating || sendEmailMutation.isPending}
+                            className="h-8 bg-brand text-white hover:bg-brand-400 text-xs font-semibold px-3 shadow-none rounded-md gap-1.5"
+                          >
+                            {sendEmailMutation.isPending ? (
+                              <>
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                Sending...
+                              </>
+                            ) : (
+                              <>
+                                <Send className="h-3.5 w-3.5" />
+                                Confirm Send
+                              </>
+                            )}
+                          </Button>
+                        </div>
+                      ) : (
+                        <Button
+                          type="button"
+                          onClick={() => setConfirmingSend(true)}
+                          disabled={
+                            isGenerating ||
+                            sendEmailMutation.isPending ||
+                            mailboxes.length === 0 ||
+                            !leadEmail ||
+                            (activeSelectedMailbox &&
+                              activeSelectedMailbox.dailyLimit > 0 &&
+                              activeSelectedMailbox.sentToday >= activeSelectedMailbox.dailyLimit)
+                          }
+                          className="h-8 bg-brand text-white hover:bg-brand-400 text-xs font-semibold px-3 shadow-none rounded-md gap-1.5"
+                        >
+                          <Send className="h-3.5 w-3.5" />
+                          Send Email
+                        </Button>
+                      )}
                     </div>
                   </div>
+                  {activeSelectedMailbox &&
+                    activeSelectedMailbox.dailyLimit > 0 &&
+                    activeSelectedMailbox.sentToday >= activeSelectedMailbox.dailyLimit && (
+                      <p className="text-[11px] text-amber-400">
+                        Daily quota reached ({activeSelectedMailbox.sentToday}/{activeSelectedMailbox.dailyLimit}) for {activeSelectedMailbox.email}. Choose another active mailbox or wait for tomorrow&apos;s reset.
+                      </p>
+                    )}
                 </div>
               </div>
             )

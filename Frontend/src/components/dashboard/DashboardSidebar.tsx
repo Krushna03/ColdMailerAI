@@ -97,7 +97,7 @@ export default function DashboardSidebar({ mobile = false, onClose }: DashboardS
             type="button"
             onClick={onClose}
             aria-label="Close dashboard navigation"
-            className="rounded-md p-1 text-gray-400 hover:bg-white/5 hover:text-white"
+            className="ml-auto rounded-md p-1 text-gray-400 hover:bg-white/5 hover:text-white"
           >
             <X className="h-4 w-4" />
           </button>

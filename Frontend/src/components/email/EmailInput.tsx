@@ -234,7 +234,7 @@ export function EmailInput({ prompt, setPrompt, onSubmit, images = [], setImages
             <img src="/white-logo.png" alt="logo" className="h-7 w-7 p-1 rounded" />
             <span className="text-xs sm:text-sm font-medium text-gray-200">ColdMailerAI · AI Powered Email Generator</span>
           </div>
-          <h1 className="text-[34px] md:text-5xl font-bold tracking-tight mb-3 bg-gradient-to-b from-white via-gray-200 to-gray-400 bg-clip-text text-transparent">
+          <h1 className="text-[34px] md:text-5xl font-bold tracking-tight mb-3 text-white">
             Craft Perfect Cold Emails
           </h1>
           <p className="text-lg text-gray-400">

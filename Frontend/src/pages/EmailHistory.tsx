@@ -147,7 +147,7 @@ export default function EmailHistory() {
   const userInitial = getUserInitial(user?.username)
 
   const handleGmailCompose = useCallback((subject: string, body: string) => {
-    openGmailCompose({ to: userEmail, subject, body, userEmail })
+    openGmailCompose({ to: "", subject, body, userEmail })
   }, [userEmail])
 
   const original = useMemo(() => parseEmail(emailDetails?.generatedEmail || ""), [emailDetails])
@@ -278,12 +278,12 @@ export default function EmailHistory() {
               <div className="flex flex-col lg:w-[65%] lg:mr-6 z-0">
                 {/* Email versions as dark cards (matches the generated email UI) */}
                 <div className="space-y-4 lg:space-y-6 overflow-y-auto max-h-[calc(100vh-160px)] lg:max-h-[calc(100vh-8rem)] pb-28 lg:pb-4 custom-scroll">
-                  {iterations?.map((iteration) => (
+                  {iterations?.map((iteration, idx) => (
                     <EmailHistoryCard
                       key={iteration.id}
                       id={iteration.id}
-                      badge="Latest"
-                      badgeClass="bg-green-500/15 text-green-300"
+                      badge={idx === 0 ? "Latest" : `v${iterations.length - idx}`}
+                      badgeClass={idx === 0 ? "bg-green-500/15 text-green-300" : "bg-white/10 text-gray-300"}
                       date={iteration.createdAt}
                       subject={iteration.subject}
                       body={iteration.body}
@@ -465,7 +465,7 @@ export default function EmailHistory() {
             <div className="flex items-center justify-between gap-2 bg-surface-800 border border-amber-500/30 rounded-[26px] px-4 py-3">
               <div className="flex items-center gap-2 text-amber-300 text-sm">
                 <Lock className="h-4 w-4 shrink-0" />
-                <span>Free version limit reached</span>
+                <span>Revision limit reached</span>
               </div>
               <button
                 type="button"

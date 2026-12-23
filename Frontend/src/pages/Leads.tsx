@@ -349,8 +349,9 @@ export default function Leads() {
               </Button>
               <Button
                 type="button"
+                variant="outline"
                 onClick={() => setEnrollModalOpen(true)}
-                className="bg-brand text-white hover:bg-brand-400 text-xs sm:text-[13px] px-3 h-9 rounded-md shadow-none flex items-center gap-1.5 font-semibold"
+                className="border-white/15 bg-surface-900 text-white hover:bg-white/5 text-xs sm:text-[13px] px-3 h-9 rounded-md shadow-none flex items-center gap-1.5 font-medium"
               >
                 Add to Campaign ({selectedLeadIds.size})
               </Button>
@@ -407,6 +408,7 @@ export default function Leads() {
           {searchVal && (
             <button
               type="button"
+              aria-label="Clear search"
               onClick={() => setSearchVal("")}
               className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-white"
             >
@@ -574,6 +576,7 @@ export default function Leads() {
                 type="button"
                 variant="ghost"
                 size="sm"
+                aria-label="Dismiss import progress"
                 onClick={() => setActiveImportJobId(null)}
                 className="h-8 px-2 text-gray-400 hover:text-white"
               >
