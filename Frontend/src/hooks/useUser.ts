@@ -1,11 +1,11 @@
 import { useEffect } from "react";
-import { useQuery, UseQueryResult } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, UseQueryResult } from "@tanstack/react-query";
 import { useDispatch, useSelector } from "react-redux";
 import { login } from "../context/authSlice";
 import { useLogout } from "../helpers/tokenValidation";
 import { api, getErrorMessage } from "../utils";
 import { queryKeys } from "./queryKeys";
-import { User } from "../types/user";
+import { SenderProfile, User } from "../types/user";
 
 // GET /api/v1/user/get-user-count — public landing-page counter.
 export function useUserCount(): UseQueryResult<number, Error> {
@@ -54,4 +54,49 @@ export function useCurrentUser(): UseQueryResult<User, Error> {
   }, [isError, error, logoutUser]);
 
   return query;
+}
+
+export interface UpdateSenderProfilePayload {
+  senderProfile?: SenderProfile;
+  onboardingCompleted?: boolean;
+  onboardingSkipped?: boolean;
+}
+
+// PATCH /api/v1/user/sender-profile
+export function useUpdateSenderProfile() {
+  const dispatch = useDispatch();
+  const queryClient = useQueryClient();
+
+  return useMutation<User, Error, UpdateSenderProfilePayload>({
+    mutationFn: async (payload) => {
+      const response = await api.patch("/api/v1/user/sender-profile", payload);
+      if (!response.data?.success) {
+        throw new Error(response.data?.message || "Failed to update sender profile");
+      }
+      return response.data.data;
+    },
+    onSuccess: (updatedUser) => {
+      dispatch(login(updatedUser));
+      localStorage.setItem("user", JSON.stringify(updatedUser));
+      queryClient.setQueryData(queryKeys.currentUser, updatedUser);
+      queryClient.invalidateQueries({ queryKey: queryKeys.currentUser });
+    },
+  });
+}
+
+// POST /api/v1/user/sender-profile/extract-url
+export function useExtractSenderProfileUrl() {
+  return useMutation<
+    { company: string; valueProposition: string; targetAudience: string; proofPoint: string },
+    Error,
+    string
+  >({
+    mutationFn: async (url: string) => {
+      const response = await api.post("/api/v1/user/sender-profile/extract-url", { url });
+      if (!response.data?.success) {
+        throw new Error(response.data?.message || "Could not extract profile from URL");
+      }
+      return response.data.data;
+    },
+  });
 }

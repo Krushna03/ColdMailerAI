@@ -372,13 +372,13 @@ export default function Sequences() {
             <Table className="min-w-full table-fixed text-left text-xs sm:text-sm text-gray-200">
               <TableHeader className="border-b border-white/10 bg-surface-950 text-[11px] font-semibold tracking-wider text-gray-400 uppercase">
                 <TableRow className="border-white/10 hover:bg-transparent">
-                  <TableHead className="h-9 px-3.5 py-2 font-medium w-[32%]">Campaign</TableHead>
+                  <TableHead className="h-9 px-3.5 py-2 font-medium w-[25%]">Campaign</TableHead>
                   <TableHead className="h-9 px-3.5 py-2 font-medium w-[11%]">Status</TableHead>
                   <TableHead className="h-9 px-3.5 py-2 font-medium w-[11%]">Steps</TableHead>
-                  <TableHead className="h-9 px-3.5 py-2 font-medium w-[11%]">Email Account</TableHead>
-                  <TableHead className="h-9 px-3.5 py-2 font-medium text-center w-[9%]">Enrolled</TableHead>
-                  <TableHead className="h-9 px-3.5 py-2 font-medium text-center w-[9%]">Active</TableHead>
-                  <TableHead className="h-9 px-3.5 py-2 font-medium text-center w-[9%]">Replies</TableHead>
+                  <TableHead className="h-9 px-3.5 py-2 font-medium w-[10%]">Email Account</TableHead>
+                  <TableHead className="h-9 px-3.5 py-2 font-medium text-center w-[10%]">Enrolled</TableHead>
+                  <TableHead className="h-9 px-3.5 py-2 font-medium text-center w-[10%]">Active</TableHead>
+                  <TableHead className="h-9 px-3.5 py-2 font-medium text-center w-[10%]">Replies</TableHead>
                   <TableHead className="h-9 px-3.5 py-2 font-medium text-right w-[8%]">Actions</TableHead>
                 </TableRow>
               </TableHeader>
@@ -408,7 +408,7 @@ export default function Sequences() {
                         }
                       }}
                     >
-                      <TableCell className="px-3.5 py-2.5 font-medium text-white w-[32%]">
+                      <TableCell className="px-3.5 py-2.5 font-medium text-white">
                         <span className="hover:underline underline-offset-2 block text-xs sm:text-sm font-medium text-white truncate">
                           {seq.name}
                         </span>
@@ -416,15 +416,10 @@ export default function Sequences() {
                           <span className="text-[11px] text-gray-400 font-normal truncate max-w-[200px] sm:max-w-[260px]">
                             {seq.description || "Automated email campaign"}
                           </span>
-                          {seq.settings?.stopOnReply && (
-                            <span className="inline-flex items-center gap-0.5 text-[10px] font-medium text-purple-300 bg-purple-500/10 px-1.5 py-0.2 rounded border border-purple-500/20 shrink-0">
-                              Stop on reply
-                            </span>
-                          )}
                         </div>
                       </TableCell>
 
-                      <TableCell className="px-3.5 py-2.5 whitespace-nowrap w-[11%]">
+                      <TableCell className="px-3.5 py-2.5 whitespace-nowrap">
                         <span
                           className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset font-sans ${
                             isActive
@@ -447,24 +442,24 @@ export default function Sequences() {
                         </span>
                       </TableCell>
 
-                      <TableCell className="px-3.5 py-2.5 whitespace-nowrap w-[11%]">
+                      <TableCell className="px-3.5 py-2.5 whitespace-nowrap">
                         <span className="inline-flex items-center gap-1 bg-white/5 px-2 py-0.5 rounded text-[11px] font-mono text-gray-300 border border-white/5">
                           <Layers className="h-3 w-3 text-brand-300" />
                           {seq.stepsCount || 0} steps
                         </span>
                       </TableCell>
 
-                      <TableCell className="px-3.5 py-2.5 text-gray-300 whitespace-nowrap w-[11%]">
+                      <TableCell className="px-3.5 py-2.5 text-gray-300 whitespace-nowrap overflow-hidden">
                         {mailboxEmail ? (
                           <span
-                            className="inline-flex items-center gap-1 text-[11px] font-mono text-gray-300 truncate max-w-[140px]"
+                            className="inline-flex items-center gap-1 text-[11px] font-mono text-gray-300 max-w-full"
                             title={mailboxEmail}
                           >
                             <Mail className="h-3 w-3 text-gray-400 shrink-0" />
                             <span className="truncate">{mailboxEmail}</span>
                           </span>
                         ) : (
-                          <span className="text-[11px] text-gray-500 italic">No account linked</span>
+                          <span className="text-[11px] text-gray-500 italic block truncate">No account linked</span>
                         )}
                       </TableCell>
 
@@ -633,15 +628,15 @@ export default function Sequences() {
                     <div className="grid grid-cols-3 gap-2 text-center text-xs">
                       <div className="bg-surface-950 p-2 rounded-md border border-white/5">
                         <div className="text-white font-mono font-medium text-xs sm:text-sm">{seq.stats?.totalEnrolled || 0}</div>
-                        <span className="text-[10px] text-gray-400 uppercase tracking-wider block mt-0.5">Enrolled</span>
+                        <span className="text-[11px] text-gray-400 uppercase tracking-wider block mt-0.5">Enrolled</span>
                       </div>
                       <div className="bg-surface-950 p-2 rounded-md border border-white/5">
                         <div className="font-mono font-medium text-xs sm:text-sm">{seq.stats?.activeCount || 0}</div>
-                        <span className="text-[10px] text-gray-400 uppercase tracking-wider block mt-0.5">Active</span>
+                        <span className="text-[11px] text-gray-400 uppercase tracking-wider block mt-0.5">Active</span>
                       </div>
                       <div className="bg-surface-950 p-2 rounded-md border border-white/5">
                         <div className="font-mono font-medium text-xs sm:text-sm">{seq.stats?.repliedCount || 0}</div>
-                        <span className="text-[10px] text-gray-400 uppercase tracking-wider block mt-0.5">Replied</span>
+                        <span className="text-[11px] text-gray-400 uppercase tracking-wider block mt-0.5">Replied</span>
                       </div>
                     </div>
 
@@ -706,7 +701,7 @@ export default function Sequences() {
                 <label className="text-xs font-medium text-gray-300">
                   Description (Optional)
                 </label>
-                <span className={`text-[10px] ${description.length > 500 ? "text-red-400 font-medium" : "text-gray-500"}`}>
+                <span className={`text-[11px] ${description.length > 500 ? "text-red-400 font-medium" : "text-gray-500"}`}>
                   {description.length}/500
                 </span>
               </div>
@@ -754,7 +749,7 @@ export default function Sequences() {
                     }`}
                   >
                     <span className="text-xs font-medium text-white mb-1">{item.title}</span>
-                    <span className="text-[10px] text-gray-400 leading-tight">{item.desc}</span>
+                    <span className="text-[11px] text-gray-400 leading-tight">{item.desc}</span>
                   </button>
                 ))}
               </div>

@@ -8,6 +8,44 @@ export interface IUserPaymentInfo {
   paymentDate?: Date;
 }
 
+export type SenderUseCase =
+  | "job_search"
+  | "client_sales"
+  | "agency"
+  | "recruiting"
+  | "networking";
+
+export type SenderCtaStyle =
+  | "quick_question"
+  | "book_call"
+  | "referral"
+  | "share_link";
+
+export type SenderEmailLength = "ultra_short" | "short" | "detailed";
+
+export interface IUserSenderProfile {
+  useCase?: SenderUseCase;
+  name?: string;
+  title?: string;
+  company?: string;
+  valueProposition?: string;
+  proofPoint?: string;
+  targetAudience?: string;
+  defaultTone?: string;
+  defaultCta?: SenderCtaStyle;
+  preferredLength?: SenderEmailLength;
+  language?: string;
+  phone?: string;
+  linkedinUrl?: string;
+  portfolioUrl?: string;
+  meetingLink?: string;
+  resumeUrl?: string;
+  writingSample?: string;
+  signatureBlock?: string;
+  bannedWords?: string[];
+  highlightBullets?: string[];
+}
+
 export interface IUser {
   _id: Types.ObjectId;
   username: string;
@@ -22,6 +60,10 @@ export interface IUser {
   planExpiresAt?: Date | null;
   paymentInfo?: IUserPaymentInfo;
   activeWorkspaceId?: Types.ObjectId | null;
+  senderProfile?: IUserSenderProfile;
+  onboardingCompleted?: boolean;
+  onboardingSkipped?: boolean;
+  onboardingDismissedAt?: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }

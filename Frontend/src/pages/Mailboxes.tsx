@@ -452,7 +452,7 @@ export default function Mailboxes() {
       {/* Overview Stat Cards matching Dashboard.jsx */}
       <section className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
         {/* Connected mailboxes */}
-        <article className="rounded-lg border border-white/10 bg-surface-900 p-4 py-2 mb-1">
+        <article className="rounded-lg border border-white/10 bg-surface-900 px-4 py-2">
           <div className="flex items-center justify-between">
             <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">
               Connected accounts
@@ -461,18 +461,18 @@ export default function Mailboxes() {
               <Mail className="h-3.5 w-3.5" />
             </span>
           </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <p className="text-sm sm:text-base font-semibold text-white tracking-tight font-mono">
+          <div className="mt-1 flex items-baseline gap-2">
+            <p className="text-lg sm:text-xl font-semibold text-white tracking-tight font-mono tabular-nums">
               {totalMailboxes}
             </p>
           </div>
-          <p className="mt-1 text-xs text-gray-400">
+          <p className="mt-0.5 text-xs text-gray-400">
             Emails sent automatically in rotation
           </p>
         </article>
 
         {/* Daily Send Capacity */}
-        <article className="rounded-lg border border-white/10 bg-surface-900 p-4 py-2 mb-1">
+        <article className="rounded-lg border border-white/10 bg-surface-900 px-4 py-2.5">
           <div className="flex items-center justify-between">
             <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">
               Daily send limit
@@ -481,8 +481,8 @@ export default function Mailboxes() {
               <Send className="h-3.5 w-3.5" />
             </span>
           </div>
-          <div className="mt-2 flex items-baseline gap-1.5">
-            <p className="text-sm sm:text-base font-semibold text-white tracking-tight font-mono">
+          <div className="mt-1 flex items-baseline gap-1.5">
+            <p className="text-lg sm:text-xl font-semibold text-white tracking-tight font-mono tabular-nums">
               {totalSentToday}{" "}
               <span className="text-sm font-normal text-gray-400 font-mono">
                 / {totalDailyCapacity}
@@ -490,7 +490,7 @@ export default function Mailboxes() {
             </p>
             <span className="text-xs text-gray-400 font-sans">emails</span>
           </div>
-          <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/5">
+          <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
             <div
               className="h-full rounded-full bg-brand transition-all duration-300"
               style={{
@@ -504,7 +504,7 @@ export default function Mailboxes() {
         </article>
 
         {/* Deliverability Health */}
-        <article className="rounded-lg border border-white/10 bg-surface-900 p-4 py-2 mb-1">
+        <article className="rounded-lg border border-white/10 bg-surface-900 px-4 py-2.5">
           <div className="flex items-center justify-between">
             <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">
               Sender health
@@ -513,18 +513,18 @@ export default function Mailboxes() {
               <Activity className="h-3.5 w-3.5" />
             </span>
           </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <p className="text-sm sm:text-base font-semibold text-white tracking-tight font-mono">
+          <div className="mt-1 flex items-baseline gap-2">
+            <p className="text-lg sm:text-xl font-semibold text-white tracking-tight font-mono tabular-nums">
               {avgHealth}%
             </p>
           </div>
-          <p className="mt-1 text-xs text-gray-400">
+          <p className="mt-0.5 text-xs text-gray-400">
             Tracks inbox reputation continuously
           </p>
         </article>
 
         {/* Credential Security */}
-        <article className="rounded-lg border border-white/10 bg-surface-900 p-4 py-2 mb-1">
+        <article className="rounded-lg border border-white/10 bg-surface-900 px-4 py-2.5">
           <div className="flex items-center justify-between">
             <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">
               Account security
@@ -533,15 +533,15 @@ export default function Mailboxes() {
               <ShieldCheck className="h-3.5 w-3.5" />
             </span>
           </div>
-          <div className="mt-2 flex items-baseline gap-2">
-            <p className="text-sm sm:text-base font-semibold text-white tracking-tight font-mono">
+          <div className="mt-1 flex items-baseline gap-2">
+            <p className="text-lg sm:text-xl font-semibold text-white tracking-tight font-mono tabular-nums">
               AES-256
             </p>
-            <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium bg-white/10 text-white ring-1 ring-inset ring-white/20 font-sans">
+            <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium bg-white/10 text-white ring-1 ring-inset ring-white/20 font-sans">
               Encrypted
             </span>
           </div>
-          <p className="mt-1 text-xs text-gray-400">
+          <p className="mt-0.5 text-xs text-gray-400">
             Credentials stored with encryption
           </p>
         </article>
@@ -999,7 +999,7 @@ export default function Mailboxes() {
                             }}
                             title={`Click to copy: ${item.value}`}
                           >
-                            <div className="text-[10px] uppercase tracking-wider text-gray-500 mb-0.5">{item.label}</div>
+                            <div className="text-[11px] uppercase tracking-wider text-gray-500 mb-0.5">{item.label}</div>
                             <div className="text-xs text-white font-mono flex items-center justify-between">
                               <span className="truncate">{item.value}</span>
                               {copiedField === item.key ? (

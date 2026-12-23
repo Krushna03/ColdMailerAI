@@ -33,6 +33,22 @@ const DELAY_OPTIONS = [
   { value: "60", label: "60s between emails" },
 ];
 
+const PLACEHOLDER_WARNING_REGEX =
+  /\[(?:your|my|insert|recipient|company|link|phone|name|role|url|date|time|title|portfolio|linkedin|calendar|meeting)[^\]]*\]/i;
+const ATTACHMENT_WARNING_REGEX =
+  /\b(i have attached|i['’]ve attached|attached (?:my|is|below|here|the)|see attached|enclosed (?:is|my)|resume attached|cv attached)\b/i;
+
+function getDraftWarnings(text: string): string[] {
+  const warnings: string[] = [];
+  if (PLACEHOLDER_WARNING_REGEX.test(text)) {
+    warnings.push("contains unresolved placeholders (e.g. [Your Name])");
+  }
+  if (ATTACHMENT_WARNING_REGEX.test(text)) {
+    warnings.push("mentions an attachment that is not included");
+  }
+  return warnings;
+}
+
 function parseSubjectAndBody(rawText: string, fallbackSubject: string) {
   const raw = rawText || "";
   const lines = raw.split("\n");
@@ -73,7 +89,10 @@ export default function BatchSendDialog({
   const sendMutation = useSendBatchEmails();
 
   const activeMailboxes = useMemo(
-    () => mailboxes.filter((m) => m.status === "active"),
+    () =>
+      mailboxes
+        .filter((m) => m.status === "active")
+        .sort((a, b) => (a.provider === "gmail" ? -1 : b.provider === "gmail" ? 1 : 0)),
     [mailboxes]
   );
 
@@ -91,7 +110,10 @@ export default function BatchSendDialog({
     if (!open) return;
 
     if (activeMailboxes.length > 0 && !mailboxId) {
-      const def = activeMailboxes.find((m) => m.isDefault) || activeMailboxes[0];
+      const def =
+        activeMailboxes.find((m) => m.provider === "gmail") ||
+        activeMailboxes.find((m) => m.isDefault) ||
+        activeMailboxes[0];
       setMailboxId(def._id);
     }
 
@@ -155,6 +177,16 @@ export default function BatchSendDialog({
   }, [allResults, isSingleMode, targetResult, delaySeconds]);
 
   const selectedMailbox = activeMailboxes.find((m) => m._id === mailboxId);
+
+  const draftQualityWarningCount = useMemo(() => {
+    const candidates = isSingleMode && targetResult ? [targetResult] : allResults;
+    return candidates.filter((r) => {
+      if (!r.success || !r.generatedEmail) return false;
+      if (r.sendStatus === "sent") return false;
+      const textToCheck = isSingleMode ? `${singleSubject}\n${singleBody}` : r.generatedEmail;
+      return getDraftWarnings(textToCheck).length > 0;
+    }).length;
+  }, [allResults, isSingleMode, targetResult, singleSubject, singleBody]);
 
   const handleConfirmSend = async () => {
     if (!mailboxId) {
@@ -228,13 +260,12 @@ export default function BatchSendDialog({
       <DialogContent className="flex max-h-[88vh] max-w-xl flex-col gap-0 overflow-hidden border-white/10 bg-surface-900 p-0 text-white shadow-none sm:rounded-lg">
         <DialogHeader className="space-y-1 border-b border-white/10 bg-surface-950 px-5 py-4 pr-12 text-left">
           <DialogTitle className="flex items-center gap-2 text-base font-semibold text-white">
-            <Send className="h-4 w-4 text-brand-300" />
             {isSingleMode ? "Send Draft Email" : "Send Bulk Emails"}
           </DialogTitle>
           <DialogDescription className="text-xs text-gray-400">
             {isSingleMode
               ? `Queue email to ${targetResult?.leadName || "contact"} (${targetResult?.leadEmail || "—"}).`
-              : "Queue unsent drafts through the background sending engine with automatic retries and tracking."}
+              : "Queue unsent drafts through the background sending engine."}
           </DialogDescription>
         </DialogHeader>
 
@@ -269,14 +300,25 @@ export default function BatchSendDialog({
                   <SelectValue placeholder="Choose mailbox" />
                 </SelectTrigger>
                 <SelectContent>
-                  {activeMailboxes.map((mb) => (
-                    <SelectItem key={mb._id} value={mb._id} className="text-xs">
-                      <span className="font-mono">{mb.email}</span>
-                      <span className="ml-2 text-[11px] text-gray-400 font-mono">
-                        ({mb.sentToday}/{mb.dailyLimit} today)
-                      </span>
-                    </SelectItem>
-                  ))}
+                  {activeMailboxes.map((mb) => {
+                    const providerLabel =
+                      mb.provider === "gmail"
+                        ? "Gmail"
+                        : mb.provider === "outlook"
+                          ? "Outlook"
+                          : "SMTP";
+                    return (
+                      <SelectItem key={mb._id} value={mb._id} className="text-xs">
+                        <span className="font-mono">{mb.email}</span>
+                        <span className="ml-2 rounded-full border border-white/10 bg-white/5 px-1.5 py-0.5 text-[10px] font-medium text-brand-300">
+                          {providerLabel}
+                        </span>
+                        <span className="ml-2 text-[11px] text-gray-400 font-mono">
+                          ({mb.sentToday}/{mb.dailyLimit} today)
+                        </span>
+                      </SelectItem>
+                    );
+                  })}
                 </SelectContent>
               </Select>
             )}
@@ -329,7 +371,8 @@ export default function BatchSendDialog({
               </div>
               <div className="rounded-md border border-white/10 bg-surface-950 p-3">
                 <p className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-gray-400">
-                  <Clock className="h-3 w-3" /> Est. Time
+                  <Clock className="h-3 w-3" /> 
+                  Est. Time
                 </p>
                 <p className="mt-1 font-mono text-base font-semibold text-brand-300">
                   {formatEstTime(summary.estSeconds)}
@@ -373,6 +416,17 @@ export default function BatchSendDialog({
             </div>
           )}
 
+          {draftQualityWarningCount > 0 && (
+            <div className="flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-[11px] text-amber-300">
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5 text-amber-400" />
+              <span>
+                {isSingleMode
+                  ? `Heads up: this draft ${getDraftWarnings(`${singleSubject}\n${singleBody}`).join(" and ")}. Edit it above before sending.`
+                  : `${draftQualityWarningCount} draft${draftQualityWarningCount === 1 ? "" : "s"} contain unresolved placeholders (like [Your Name]) or mention an attachment. Review before sending.`}
+              </span>
+            </div>
+          )}
+
           <div className="flex items-center gap-2 rounded-md border border-white/5 bg-surface-950 px-3 py-2 text-[11px] text-gray-400">
             <MailCheck className="h-3.5 w-3.5 shrink-0 text-brand-300" />
             <span>
@@ -405,11 +459,10 @@ export default function BatchSendDialog({
             {sendMutation.isPending ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
             ) : (
-              <Send className="h-3.5 w-3.5" />
-            )}
-            {isSingleMode
+             isSingleMode
               ? "Send Email"
-              : `Queue ${summary.eligible} Email${summary.eligible === 1 ? "" : "s"}`}
+              : `Queue ${summary.eligible} Email${summary.eligible === 1 ? "" : "s"}`
+            )}
           </Button>
         </DialogFooter>
       </DialogContent>

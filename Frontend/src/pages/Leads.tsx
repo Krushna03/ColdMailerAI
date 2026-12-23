@@ -485,7 +485,7 @@ export default function Leads() {
           <Button
             type="button"
             onClick={() => setOverdueOnly(!overdueOnly)}
-            className={`h-8 px-3 text-xs rounded-lg border transition-all duration-200 flex items-center gap-1.5 font-normal ${overdueOnly
+            className={`h-8 px-3 text-xs rounded-lg border transition-colors duration-200 flex items-center gap-1.5 font-normal ${overdueOnly
                 ? "bg-red-500/10 border-red-500/30 text-red-200 hover:bg-red-500/20 hover:text-red-100"
                 : "border-white/15 bg-surface-900 text-gray-400 hover:bg-white/5 hover:text-white"
               }`}
@@ -504,7 +504,7 @@ export default function Leads() {
       )}
 
       {activeImportJobId && activeImportJob && (
-        <div className="relative rounded-xl border border-emerald-500/30 bg-surface-900 p-4 shadow-lg transition-all duration-300">
+        <div className="relative rounded-xl border border-emerald-500/30 bg-surface-900 p-4 shadow-none transition-colors duration-300">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0 pr-6 sm:pr-0">
               <div
@@ -587,7 +587,7 @@ export default function Leads() {
 
           <div className="mt-3 w-full overflow-hidden rounded-full bg-surface-800 h-1.5">
             <div
-              className={`h-full transition-all duration-300 ${activeImportJob.status === "failed" ? "bg-red-500" : "bg-emerald-500"
+              className={`h-full transition-[width] duration-300 ${activeImportJob.status === "failed" ? "bg-red-500" : "bg-emerald-500"
                 }`}
               style={{ width: `${Math.round(((activeImportJob.processedRows || 0) / (activeImportJob.totalRows || 1)) * 100)}%` }}
             />
@@ -596,7 +596,7 @@ export default function Leads() {
       )}
 
       {activeJobId && activeJob && (
-        <div className="relative rounded-xl border border-brand/30 bg-surface-900 p-4 shadow-lg transition-all duration-300">
+        <div className="relative rounded-xl border border-brand/30 bg-surface-900 p-4 shadow-none transition-colors duration-300">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0 pr-6 sm:pr-0">
               <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${activeJob.status === "completed" || activeJob.status === "completed_with_errors"
@@ -683,7 +683,7 @@ export default function Leads() {
 
           <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-surface-800">
             <div
-              className={`h-full transition-all duration-500 ease-out ${activeJob.status === "completed_with_errors" || activeJob.status === "failed"
+              className={`h-full transition-[width] duration-500 ease-out ${activeJob.status === "completed_with_errors" || activeJob.status === "failed"
                   ? "bg-amber-500"
                   : "bg-brand"
                 }`}

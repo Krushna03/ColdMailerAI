@@ -9,6 +9,7 @@ import { RootState } from "../../context/store";
 import NotificationBell from "../layout/NotificationBell";
 import { ThemeProvider, useTheme } from "../../context/ThemeContext";
 import { UpgradeModalProvider } from "../../context/UpgradeModalContext";
+import CompleteProfilePromptModal from "../onboarding/CompleteProfilePromptModal";
 
 const pageTitles: Record<string, string> = {
   "/dashboard": "Dashboard",
@@ -18,7 +19,8 @@ const pageTitles: Record<string, string> = {
   "/dashboard/inbox": "Inbox & Replies",
   "/dashboard/batches": "Bulk Email History",
   "/dashboard/pricing": "Plans & Billing",
-  "/dashboard/profile": "Profile & Settings",
+  "/dashboard/profile": "Profile",
+  "/dashboard/settings": "Settings",
 };
 
 const getPageTitle = (pathname: string): string => {
@@ -31,10 +33,20 @@ const getPageTitle = (pathname: string): string => {
 function DashboardLayoutContent() {
   useCurrentUser();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [onboardingOpen, setOnboardingOpen] = useState(false);
   const location = useLocation();
   const user = useSelector((state: RootState) => state.auth.userData);
   const title = getPageTitle(location.pathname);
   const { theme, toggleTheme } = useTheme();
+
+  useEffect(() => {
+    const needsOnboarding =
+      Boolean(user) &&
+      user?.onboardingCompleted === false &&
+      !user?.onboardingSkipped &&
+      location.pathname !== "/dashboard/profile";
+    setOnboardingOpen(needsOnboarding);
+  }, [user?._id, user?.onboardingCompleted, user?.onboardingSkipped, location.pathname]);
 
   useEffect(() => {
     if (theme === "light") {
@@ -56,6 +68,14 @@ function DashboardLayoutContent() {
       }`}
     >
       <Toaster />
+
+      {user && (
+        <CompleteProfilePromptModal
+          open={onboardingOpen}
+          onOpenChange={setOnboardingOpen}
+          user={user}
+        />
+      )}
 
       <div className="sticky top-0 z-40 hidden h-[100dvh] shrink-0 self-start lg:block">
         <DashboardSidebar />

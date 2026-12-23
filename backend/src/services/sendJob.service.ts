@@ -308,11 +308,17 @@ export async function createBatchSendJobsService({
   delaySeconds?: number;
   overrides?: Record<string, { subject?: string; body?: string }>;
 }) {
+  const uid = new Types.ObjectId(String(userId));
   const scope: any = { _id: new Types.ObjectId(String(batchJobId)) };
   if (workspaceId) {
-    scope.workspaceId = new Types.ObjectId(String(workspaceId));
+    const wsObjId = new Types.ObjectId(String(workspaceId));
+    scope.$or = [
+      { workspaceId: wsObjId },
+      { userId: uid, workspaceId: null },
+      { userId: uid, workspaceId: { $exists: false } },
+    ];
   } else {
-    scope.userId = new Types.ObjectId(String(userId));
+    scope.userId = uid;
   }
 
   const batchJob = await BatchJob.findOne(scope);

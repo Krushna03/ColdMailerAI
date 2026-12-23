@@ -209,7 +209,10 @@ export default function InboxReplies() {
   const { toast } = useToast();
   const { data: allMailboxes = [] } = useMailboxes();
   const activeMailboxes = useMemo(
-    () => allMailboxes.filter((m) => m.status === "active"),
+    () =>
+      allMailboxes
+        .filter((m) => m.status === "active")
+        .sort((a, b) => (a.provider === "gmail" ? -1 : b.provider === "gmail" ? 1 : 0)),
     [allMailboxes]
   );
 
@@ -502,7 +505,11 @@ export default function InboxReplies() {
     if (!body) return;
     const targetMailboxId =
       quickReplyMailboxId ||
-      (activeMailboxes.find((m) => m.isDefault) || activeMailboxes[0])?._id;
+      (
+        activeMailboxes.find((m) => m.provider === "gmail") ||
+        activeMailboxes.find((m) => m.isDefault) ||
+        activeMailboxes[0]
+      )?._id;
     if (!targetMailboxId) {
       toast({
         title: "No active mailbox",
@@ -669,7 +676,7 @@ export default function InboxReplies() {
                 <span>{tab.label}</span>
                 {typeof tab.count === "number" && tab.count > 0 && (
                   <span
-                    className={`text-[10px] font-mono px-1.5 py-0.2 rounded-full tabular-nums ${
+                    className={`text-[11px] font-mono px-1.5 py-0.5 rounded-full tabular-nums ${
                       isActive ? "bg-brand text-white" : "bg-white/10 text-gray-300"
                     }`}
                   >
@@ -810,18 +817,18 @@ export default function InboxReplies() {
                           {email.from.name || email.from.email}
                         </span>
                         {thread.messages.length > 1 && (
-                          <span className="text-[10px] font-mono text-gray-400 shrink-0">
+                          <span className="text-[11px] font-mono text-gray-400 shrink-0 tabular-nums">
                             ({thread.messages.length})
                           </span>
                         )}
                         {companyName && (
-                          <span className="text-[10px] text-gray-400 truncate max-w-[110px] hidden sm:inline">
+                          <span className="text-[11px] text-gray-400 truncate max-w-[110px] hidden sm:inline">
                             · {companyName}
                           </span>
                         )}
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
-                        <span className="text-[10px] text-gray-400 whitespace-nowrap font-mono tabular-nums">
+                        <span className="text-[11px] text-gray-400 whitespace-nowrap font-mono tabular-nums">
                           {formatInboundDate(email.receivedAt)}
                         </span>
                         {thread.hasUnread && (
@@ -852,14 +859,14 @@ export default function InboxReplies() {
                     {/* Bottom Metadata: Status Pill + Sequence Tag */}
                     <div className="mt-2.5 flex items-center gap-1.5 flex-wrap">
                       <span
-                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium border ${config.badgeClass}`}
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium border ${config.badgeClass}`}
                       >
                         {config.icon}
                         <span>{config.label}</span>
                       </span>
 
                       {email.sequenceId && (
-                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono text-gray-400 bg-surface-950 border border-white/5 truncate max-w-[130px]">
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-mono text-gray-400 bg-surface-950 border border-white/5 truncate max-w-[130px]">
                           {email.sequenceId.name}
                         </span>
                       )}
@@ -994,7 +1001,7 @@ export default function InboxReplies() {
                       <div className="flex items-center gap-2 rounded-md bg-surface-900 border border-white/10 px-2.5 py-1.5 text-[11px]">
                         <Lightbulb className="h-3 w-3 text-amber-400 shrink-0" />
                         <div className="flex items-center gap-1.5 min-w-0 truncate">
-                          <span className="font-semibold text-white shrink-0 text-[10px]">
+                          <span className="font-semibold text-white shrink-0 text-[11px]">
                             Next <span className="text-brand-300 font-semibold">Action:</span>
                           </span>
                           <span className="text-gray-300 truncate text-[11px]">
@@ -1034,7 +1041,7 @@ export default function InboxReplies() {
                         >
                           <div className="min-w-0 flex items-center gap-2">
                             {isOutbound && (
-                              <span className="inline-flex items-center rounded-full bg-brand/15 px-1.5 py-0.5 text-[9px] font-semibold text-brand-300 uppercase shrink-0">
+                              <span className="inline-flex items-center rounded-full bg-brand/15 px-1.5 py-0.5 text-[11px] font-semibold text-brand-300 uppercase shrink-0">
                                 Sent
                               </span>
                             )}
@@ -1086,7 +1093,7 @@ export default function InboxReplies() {
                             <div className="min-w-0">
                               <div className="flex items-center gap-2">
                                 {isOutbound && (
-                                  <span className="inline-flex items-center rounded-full bg-brand/15 border border-brand/25 px-2 py-0.5 text-[9px] font-semibold text-brand-300 uppercase shrink-0">
+                                  <span className="inline-flex items-center rounded-full bg-brand/15 border border-brand/25 px-2 py-0.5 text-[11px] font-semibold text-brand-300 uppercase shrink-0">
                                     Sent
                                   </span>
                                 )}
@@ -1154,7 +1161,11 @@ export default function InboxReplies() {
                         <Select
                           value={
                             quickReplyMailboxId ||
-                            (activeMailboxes.find((m) => m.isDefault) || activeMailboxes[0])?._id ||
+                            (
+                              activeMailboxes.find((m) => m.provider === "gmail") ||
+                              activeMailboxes.find((m) => m.isDefault) ||
+                              activeMailboxes[0]
+                            )?._id ||
                             ""
                           }
                           onValueChange={setQuickReplyMailboxId}
@@ -1164,11 +1175,19 @@ export default function InboxReplies() {
                             <SelectValue placeholder="From mailbox..." />
                           </SelectTrigger>
                           <SelectContent>
-                            {activeMailboxes.map((mb) => (
-                              <SelectItem key={mb._id} value={mb._id} className="text-xs font-mono">
-                                {mb.email} ({mb.sentToday}/{mb.dailyLimit})
-                              </SelectItem>
-                            ))}
+                            {activeMailboxes.map((mb) => {
+                              const providerLabel =
+                                mb.provider === "gmail"
+                                  ? "Gmail"
+                                  : mb.provider === "outlook"
+                                    ? "Outlook"
+                                    : "SMTP";
+                              return (
+                                <SelectItem key={mb._id} value={mb._id} className="text-xs font-mono">
+                                  {mb.email} · {providerLabel} ({mb.sentToday}/{mb.dailyLimit})
+                                </SelectItem>
+                              );
+                            })}
                           </SelectContent>
                         </Select>
                       ) : (

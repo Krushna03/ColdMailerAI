@@ -52,6 +52,11 @@ export default function BatchHistory() {
   const [copied, setCopied] = useState(false);
   const [sendDialogOpen, setSendDialogOpen] = useState(false);
   const [sendTargetResult, setSendTargetResult] = useState<BatchJobResult | null>(null);
+  const [purposeExpanded, setPurposeExpanded] = useState(false);
+
+  useEffect(() => {
+    setPurposeExpanded(false);
+  }, [selectedJobId]);
 
   const sidebarScrollRef = useRef<HTMLDivElement>(null);
 
@@ -288,11 +293,8 @@ export default function BatchHistory() {
           {/* Left Column: History List */}
           <div
             ref={sidebarScrollRef}
-            className="w-full lg:w-[320px] max-h-[320px] lg:max-h-none shrink-0 flex flex-col gap-3 overflow-y-auto custom-scroll pr-1"
+            className="w-full lg:w-[320px] max-h-[320px] lg:max-h-none shrink-0 flex flex-col gap-2 overflow-y-auto custom-scroll"
           >
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-gray-500 px-1">
-              Past Runs ({jobsList.length})
-            </div>
             <div className="space-y-2">
               {jobsList.map((job) => {
                 const isActive = job._id === selectedJobId;
@@ -358,30 +360,53 @@ export default function BatchHistory() {
             {selectedJob ? (
               <div className="flex flex-col flex-1 min-h-0 gap-4">
                 {/* Job Info Header */}
-                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-3 border-b border-white/10">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2.5 mb-1.5 flex-wrap">
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-3.5 border-b border-white/10">
+                  <div className="min-w-0 flex-1 space-y-1.x5">
+                    <div className="flex items-center gap-2.5 flex-wrap">
                       <h2 className="text-base font-semibold text-white truncate">
                         Bulk Run #{selectedJob._id.slice(-8).toUpperCase()}
                       </h2>
                       {getStatusBadge(selectedJob.status)}
                     </div>
-                    <p className="text-xs text-gray-400 block mb-1">
-                      Tone: <span className="text-white capitalize font-medium">{selectedJob.tone}</span>
-                    </p>
-                    <p className="text-xs text-gray-300 leading-relaxed max-w-2xl italic">
-                      &ldquo;{selectedJob.purpose || "No custom purpose provided."}&rdquo;
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
-                    <div className="text-right mr-1">
-                      <p className="text-[11px] text-gray-400">Created At</p>
-                      <p className="text-xs font-medium text-white font-mono">
-                        {selectedJob.createdAt
-                          ? format(new Date(selectedJob.createdAt), "PPP p")
-                          : "N/A"}
-                      </p>
+                    <div className="flex items-center gap-2 flex-wrap text-xs text-gray-400">
+                      <span>
+                        Tone: <span className="text-white capitalize font-medium">{selectedJob.tone}</span>
+                      </span>
+                      <span className="text-gray-600">·</span>
+                      <span>
+                        Created:{" "}
+                        <span className="font-mono text-gray-300 tabular-nums">
+                          {selectedJob.createdAt
+                            ? format(new Date(selectedJob.createdAt), "MMM d, yyyy 'at' h:mm a")
+                            : "N/A"}
+                        </span>
+                      </span>
                     </div>
+                    {(() => {
+                      const rawPurpose = (selectedJob.purpose || "").trim();
+                      if (!rawPurpose) return null;
+                      const isLong = rawPurpose.length > 95;
+                      const shownText =
+                        isLong && !purposeExpanded
+                          ? `${rawPurpose.slice(0, 95).trimEnd()}…`
+                          : rawPurpose;
+                      return (
+                        <p className="text-xs text-gray-300 leading-relaxed max-w-2xl italic">
+                          &ldquo;{shownText}&rdquo;
+                          {isLong && (
+                            <button
+                              type="button"
+                              onClick={() => setPurposeExpanded((prev) => !prev)}
+                              className="ml-1.5 not-italic text-[11px] font-medium text-brand-300 hover:text-white underline-offset-2 hover:underline"
+                            >
+                              {purposeExpanded ? "Show less" : "Read more"}
+                            </button>
+                          )}
+                        </p>
+                      );
+                    })()}
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0 sm:pt-0.5">
                     {unsentEligibleCount > 0 && (
                       <Button
                         type="button"
@@ -390,9 +415,8 @@ export default function BatchHistory() {
                           setSendTargetResult(null);
                           setSendDialogOpen(true);
                         }}
-                        className="h-8 gap-1.5 rounded-md bg-brand px-3 text-xs font-semibold text-white hover:bg-brand-400 shadow-none"
+                        className="h-8 gap-1.5 rounded-md bg-brand px-3.5 text-xs font-semibold text-white hover:bg-brand-400 shadow-none whitespace-nowrap"
                       >
-                        <Send className="h-3.5 w-3.5" />
                         Send All Unsent ({unsentEligibleCount})
                       </Button>
                     )}
@@ -402,8 +426,9 @@ export default function BatchHistory() {
                       size="sm"
                       disabled={deleteBatchJob.isPending}
                       onClick={() => setDeletingJobId(selectedJob._id)}
-                      className="h-8 border-red-500/30 bg-red-500/10 text-xs text-red-300 hover:bg-red-500/20 gap-1.5"
+                      className="h-8 w-8 p-0 border-red-500/30 bg-red-500/10 text-red-300 hover:bg-red-500/20 shrink-0"
                       title="Delete this bulk email run"
+                      aria-label="Delete this bulk email run"
                     >
                       <Trash2 className="h-3.5 w-3.5 text-red-400" />
                     </Button>
@@ -439,9 +464,6 @@ export default function BatchHistory() {
                     <p className="mt-1 text-lg font-semibold text-red-400 font-mono">
                       {(selectedJob.failureCount ?? selectedJob.failedCount ?? 0) + (selectedJob.sendFailedCount ?? 0)}
                     </p>
-                    <p className="mt-0.5 text-[10px] font-mono text-gray-400">
-                      {selectedJob.failureCount ?? selectedJob.failedCount ?? 0} draft · {selectedJob.sendFailedCount ?? 0} send
-                    </p>
                   </div>
                 </div>
 
@@ -456,7 +478,7 @@ export default function BatchHistory() {
                     </div>
                     <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-800">
                       <div
-                        className="h-full bg-brand transition-all duration-500 ease-out"
+                        className="h-full bg-brand transition-[width] duration-500 ease-out"
                         style={{
                           width: `${(selectedJob.processedLeads / selectedJob.totalLeads) * 100}%`,
                         }}
@@ -576,15 +598,16 @@ export default function BatchHistory() {
         <DialogContent className="flex max-h-[85vh] max-w-2xl flex-col overflow-hidden border-white/10 bg-surface-900 p-0 text-white sm:rounded-xl">
           <DialogHeader className="space-y-1 border-b border-white/10 px-6 pb-4 pt-5 text-left">
             <DialogTitle className="text-base font-semibold text-white flex items-center gap-2">
-              <Mail className="h-4 w-4 text-brand" /> Generated Email Draft
+              <Mail className="h-4 w-4 text-brand" />
+               Generated Email Draft
             </DialogTitle>
-            <DialogDescription className="text-xs text-gray-400">
+            <DialogDescription className="text-xs text-gray-400 pt-1">
               Recipient: <span className="text-white font-medium">{selectedResult?.leadName}</span>
-              {selectedResult?.leadCompany && ` (${selectedResult.leadCompany})`} — {selectedResult?.leadEmail}
+              {selectedResult?.leadCompany && ` (${selectedResult.leadCompany})`} : {selectedResult?.leadEmail}
             </DialogDescription>
           </DialogHeader>
 
-          <div className="flex-1 overflow-y-auto p-6 space-y-3">
+          <div className="flex-1 overflow-y-auto p-3 space-y-2 -my-3">
             <div className="rounded-md border border-white/10 bg-surface-950 p-4 font-sans text-xs leading-relaxed whitespace-pre-wrap select-text scrollbar-thin text-gray-200">
               {selectedResult?.generatedEmail || "No draft content available."}
             </div>

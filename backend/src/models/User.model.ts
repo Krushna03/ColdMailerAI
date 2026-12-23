@@ -77,6 +77,56 @@ const UserSchema = new Schema<IUser, UserModelType, IUserMethods>(
       ref: "Workspace",
       default: null,
     },
+
+    senderProfile: {
+      useCase: {
+        type: String,
+        enum: ["job_search", "client_sales", "agency", "recruiting", "networking"],
+        default: undefined,
+      },
+      name: { type: String, trim: true, default: "" },
+      title: { type: String, trim: true, default: "" },
+      company: { type: String, trim: true, default: "" },
+      valueProposition: { type: String, trim: true, default: "" },
+      proofPoint: { type: String, trim: true, default: "" },
+      targetAudience: { type: String, trim: true, default: "" },
+      defaultTone: { type: String, trim: true, default: "professional" },
+      defaultCta: {
+        type: String,
+        enum: ["quick_question", "book_call", "referral", "share_link"],
+        default: "quick_question",
+      },
+      preferredLength: {
+        type: String,
+        enum: ["ultra_short", "short", "detailed"],
+        default: "short",
+      },
+      language: { type: String, trim: true, default: "English" },
+      phone: { type: String, trim: true, default: "" },
+      linkedinUrl: { type: String, trim: true, default: "" },
+      portfolioUrl: { type: String, trim: true, default: "" },
+      meetingLink: { type: String, trim: true, default: "" },
+      resumeUrl: { type: String, trim: true, default: "" },
+      writingSample: { type: String, trim: true, default: "" },
+      signatureBlock: { type: String, trim: true, default: "" },
+      bannedWords: { type: [String], default: [] },
+      highlightBullets: { type: [String], default: [] },
+    },
+
+    onboardingCompleted: {
+      type: Boolean,
+      default: false,
+    },
+
+    onboardingSkipped: {
+      type: Boolean,
+      default: false,
+    },
+
+    onboardingDismissedAt: {
+      type: Date,
+      default: null,
+    },
   },
   { timestamps: true }
 );

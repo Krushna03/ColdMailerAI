@@ -3,6 +3,7 @@ import {
   LayoutDashboard,
   LogOut,
   UserRound,
+  Settings,
   Users,
   History,
   Mail,
@@ -56,7 +57,8 @@ const navSections: NavSection[] = [
   {
     title: "WORKSPACE",
     items: [
-      { label: "Profile & Settings", to: "/dashboard/profile", icon: UserRound },
+      { label: "Profile", to: "/dashboard/profile", icon: UserRound },
+      { label: "Settings", to: "/dashboard/settings", icon: Settings },
     ],
   },
 ];

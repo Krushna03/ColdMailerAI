@@ -23,7 +23,15 @@ import {
   EMAIL_UPDATE_PROMPT,
   EMAIL_HISTORY_UPDATE_PROMPT,
   BATCH_EMAIL_GENERATION_PROMPT,
+  BATCH_EMAIL_SYSTEM_INSTRUCTION,
 } from "../constants/email.prompts.js";
+import {
+  resolveLeadContext,
+  resolveSenderContext,
+  parseJsonObject,
+  sanitizeAndValidateEmail,
+  appendSignatureBlock,
+} from "../utils/emailQualityGuard.js";
 import { convertImageToBase64 } from "../middlewares/upload.middleware.js";
 
 const checkMonthlyLimit = async (user: any, now: Date) => {
@@ -162,6 +170,89 @@ export const generateEmailService = async ({
   };
 };
 
+const generateGuardedBatchEmail = async ({
+  lead,
+  user,
+  instructions = "",
+  purpose = "",
+  tone = "professional",
+}: {
+  lead: any;
+  user: any;
+  instructions?: string;
+  purpose?: string;
+  tone?: string;
+}): Promise<{
+  success: boolean;
+  subject?: string;
+  body?: string;
+  formattedEmail?: string;
+  error?: string;
+}> => {
+  const leadCtx = resolveLeadContext(lead);
+  const senderCtx = resolveSenderContext(user);
+  const effectiveTone = tone || senderCtx.defaultTone || "professional";
+  const maxWords =
+    senderCtx.preferredLength === "detailed"
+      ? 180
+      : senderCtx.preferredLength === "ultra_short"
+        ? 110
+        : 150;
+  const fallbackSubject = (purpose || instructions || "Quick question").trim().slice(0, 70);
+
+  const runOnce = async (fixIssues: string[] = [], previousAttempt = "") => {
+    const prompt = BATCH_EMAIL_GENERATION_PROMPT(leadCtx, {
+      instructions,
+      purpose,
+      tone: effectiveTone,
+      sender: senderCtx,
+      fixIssues,
+      previousAttempt,
+    });
+    return generateWithRetry(prompt, {
+      systemInstruction: BATCH_EMAIL_SYSTEM_INSTRUCTION,
+      temperature: fixIssues.length > 0 ? 0.65 : 0.6,
+    });
+  };
+
+  let aiResponse = await runOnce();
+  if (!aiResponse.success) {
+    return { success: false, error: aiResponse.error || "AI generation failed" };
+  }
+
+  let parsed = parseJsonObject(aiResponse.data || "");
+  let rawSubject = parsed?.subject || fallbackSubject;
+  let rawBody = parsed?.body || aiResponse.data || "";
+  let check = sanitizeAndValidateEmail(rawSubject, rawBody, { maxWords });
+
+  // One quality-repair retry if placeholders, false attachment claims, or refusal leaked
+  if (!check.valid) {
+    const retryResponse = await runOnce(check.issues, rawBody);
+    if (retryResponse.success && retryResponse.data) {
+      const retryParsed = parseJsonObject(retryResponse.data);
+      const retrySubject = retryParsed?.subject || fallbackSubject;
+      const retryBody = retryParsed?.body || retryResponse.data;
+      const retryCheck = sanitizeAndValidateEmail(retrySubject, retryBody, { maxWords });
+      if (retryCheck.issues.length <= check.issues.length) {
+        check = retryCheck;
+      }
+    }
+  }
+
+  const finalSubject = check.cleanedSubject || fallbackSubject;
+  const finalBody = appendSignatureBlock(check.cleanedBody, senderCtx.signatureBlock);
+  if (!finalBody) {
+    return { success: false, error: "AI returned an empty email body" };
+  }
+
+  return {
+    success: true,
+    subject: finalSubject,
+    body: finalBody,
+    formattedEmail: `Subject: ${finalSubject}\n\n${finalBody}`,
+  };
+};
+
 export const generateBatchEmailsService = async ({
   leadIds,
   instructions = "",
@@ -199,26 +290,28 @@ export const generateBatchEmailsService = async ({
     }
 
     try {
-      const prompt = BATCH_EMAIL_GENERATION_PROMPT(lead, {
+      const generated = await generateGuardedBatchEmail({
+        lead,
+        user,
         instructions,
         purpose: goal,
         tone,
       });
-      const aiResponse = await generateWithRetry(prompt);
 
-      if (!aiResponse.success) {
+      if (!generated.success) {
         results.push({
           leadId: lead._id,
           leadName: lead.name,
           success: false,
-          error: aiResponse.error,
+          error: generated.error,
         });
         continue;
       }
 
       const email = await Email.create({
         prompt: goal || `Batch outreach email for ${lead.name}`,
-        generatedEmail: aiResponse.data,
+        subject: generated.subject || null,
+        generatedEmail: generated.formattedEmail || generated.body || "",
         userId: user._id,
         workspaceId: workspaceId || lead.workspaceId || user?.activeWorkspaceId || null,
         leadId: lead._id,
@@ -238,7 +331,7 @@ export const generateBatchEmailsService = async ({
           "",
         success: true,
         emailId: email._id,
-        generatedEmail: aiResponse.data,
+        generatedEmail: generated.formattedEmail || generated.body || "",
       });
     } catch (err) {
       results.push({
@@ -602,12 +695,15 @@ const isRetryableError = (errorVal: any): boolean => {
   return RETRYABLE_PATTERNS.some((p) => lower.includes(p.toLowerCase()));
 };
 
-const generateWithRetry = async (prompt: string): Promise<any> => {
+const generateWithRetry = async (
+  prompt: string,
+  options?: { systemInstruction?: string; temperature?: number }
+): Promise<any> => {
   let lastResult: any = null;
 
   for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
     try {
-      lastResult = await generateAIContent(prompt);
+      lastResult = await generateAIContent(prompt, null, options);
       if (lastResult.success) return lastResult;
 
       // Non-retryable AI error — fail immediately
@@ -723,16 +819,16 @@ export const processBatchJobService = async (jobId: any) => {
     };
 
     try {
-      const prompt = BATCH_EMAIL_GENERATION_PROMPT(lead, {
+      const generated = await generateGuardedBatchEmail({
+        lead,
+        user,
         instructions: job.instructions,
         purpose: goal,
         tone: job.tone,
       });
 
-      const aiResponse = await generateWithRetry(prompt);
-
-      if (!aiResponse.success) {
-        resultEntry.error = aiResponse.error || "AI generation failed";
+      if (!generated.success) {
+        resultEntry.error = generated.error || "AI generation failed";
         await logActivity({
           userId: user._id,
           workspaceId: lead.workspaceId,
@@ -745,7 +841,8 @@ export const processBatchJobService = async (jobId: any) => {
       } else {
         const email = await Email.create({
           prompt: goal || `Batch outreach email for ${lead.name}`,
-          generatedEmail: aiResponse.data,
+          subject: generated.subject || null,
+          generatedEmail: generated.formattedEmail || generated.body || "",
           userId: user._id,
           workspaceId: job.workspaceId || lead.workspaceId || user?.activeWorkspaceId || null,
           leadId: lead._id,
@@ -767,7 +864,7 @@ export const processBatchJobService = async (jobId: any) => {
 
         resultEntry.success = true;
         resultEntry.emailId = email._id;
-        resultEntry.generatedEmail = aiResponse.data;
+        resultEntry.generatedEmail = generated.formattedEmail || generated.body || "";
       }
     } catch (err: any) {
       resultEntry.error = err.message || "Unexpected error during generation";

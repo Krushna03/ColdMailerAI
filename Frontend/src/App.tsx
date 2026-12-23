@@ -16,6 +16,7 @@ const Leads = lazy(() => import("./pages/Leads"));
 const LeadDetail = lazy(() => import("./pages/LeadDetail"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Profile = lazy(() => import("./pages/Profile"));
+const SenderProfilePage = lazy(() => import("./pages/SenderProfilePage"));
 const BatchHistory = lazy(() => import("./pages/BatchHistory"));
 const Mailboxes = lazy(() => import("./pages/Mailboxes"));
 const Sequences = lazy(() => import("./pages/Sequences"));
@@ -79,10 +80,14 @@ export default function App() {
         },
         {
           path: "pricing",
-          element: <Navigate to="/dashboard/profile?tab=billing" replace />,
+          element: <Navigate to="/dashboard/settings?tab=billing" replace />,
         },
         {
           path: "profile",
+          element: withSuspense(<SenderProfilePage />),
+        },
+        {
+          path: "settings",
           element: withSuspense(<Profile />),
         },
         {
@@ -113,7 +118,7 @@ export default function App() {
     },
     {
       path: "/payment",
-      element: <Navigate to="/dashboard/profile?tab=billing" replace />,
+      element: <Navigate to="/dashboard/settings?tab=billing" replace />,
     },
     {
       path: "/email/:id",

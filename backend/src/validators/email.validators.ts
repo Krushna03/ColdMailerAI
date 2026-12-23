@@ -8,13 +8,13 @@ export const emailPromptSchema = z.object({
 
 export const emailUpdateSchema = z.object({
   emailId: z.string().min(1, "Email ID is required"),
-  baseEmail: z.string().min(1, "Base email is required"),
-  modifications: z.string().min(1, "Modifications are required"),
+  baseEmail: z.string().min(1, "Base email is required").max(10000, "Base email is too long"),
+  modifications: z.string().min(1, "Modifications are required").max(2000, "Modifications text is too long"),
 });
 
 export const emailHistoryUpdateSchema = z.object({
   emailId: z.string().min(1, "Email ID is required"),
-  modification: z.string().min(1, "Modification is required"),
+  modification: z.string().min(1, "Modification is required").max(2000, "Modification text is too long"),
 });
 
 export const paginationSchema = z.object({

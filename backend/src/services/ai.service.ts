@@ -177,8 +177,12 @@ export const generateAIContent = async (
     temperature?: number;
   }
 ): Promise<AIResponse> => {
-  return executeWithFallback((modelInstance) =>
-    modelInstance.generateContent({
+  return executeWithFallback((modelInstance) => {
+    const modelName = (modelInstance as any)?.model || "";
+    const shouldDisableThinking =
+      typeof modelName === "string" && modelName.includes("gemini-2.5-flash") && !modelName.includes("lite");
+
+    return modelInstance.generateContent({
       contents: [
         {
           role: "user",
@@ -187,15 +191,21 @@ export const generateAIContent = async (
       ],
       ...(options?.systemInstruction ? { systemInstruction: options.systemInstruction } : {}),
       ...(typeof options?.temperature === "number"
-        ? { generationConfig: { maxOutputTokens: 2048, temperature: options.temperature } }
+        ? {
+            generationConfig: {
+              maxOutputTokens: 2048,
+              temperature: options.temperature,
+              ...(shouldDisableThinking ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
+            } as any,
+          }
         : {}),
-    })
-  );
+    });
+  });
 };
 
 export const generateAIContentWithRole = async (
   prompt: string,
-  role = "user",
+  role: "user" | "model" = "user",
   images: any = null
 ): Promise<AIResponse> => {
   return executeWithFallback((modelInstance) =>

@@ -7,12 +7,16 @@ import {
   logoutUser,
   refreshAccessToken,
   register,
+  updateSenderProfile,
+  extractSenderProfileFromUrl,
 } from "../controllers/user.controller.js";
 import { verifyJWT } from "../middlewares/auth.middleware.js";
 import { verifyGoogleToken } from "../controllers/google.auth.controller.js";
 import {
   validateRegister,
   validateLogin,
+  validateSenderProfile,
+  validateExtractProfileUrl,
 } from "../validators/user.validators.js";
 
 const router = express.Router();
@@ -42,5 +46,9 @@ router.route("/logout").post(verifyJWT, logoutUser);
 router.route("/google/callback").get(authLimiter, verifyGoogleToken);
 
 router.route("/get-user-count").get(getUserCount);
+
+router.route("/sender-profile").patch(verifyJWT, validateSenderProfile, updateSenderProfile);
+
+router.route("/sender-profile/extract-url").post(verifyJWT, validateExtractProfileUrl, extractSenderProfileFromUrl);
 
 export default router;

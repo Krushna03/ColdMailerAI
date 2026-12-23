@@ -7,6 +7,7 @@ import { useEmailHistory } from "../hooks/useEmail";
 import { usePlanUsage } from "../hooks/usePlanUsage";
 import { getUserData } from "../utils";
 import { getLeadCompanyName, getLeadJobTitle } from "../components/leads/leadUtils";
+import { computeSenderProfileCompleteness } from "../types/user";
 
 const quickActions = [
   {
@@ -27,7 +28,7 @@ const quickActions = [
   {
     title: "Plans & Billing",
     description: "Review your email sending limits, usage history, and tier upgrades.",
-    to: "/dashboard/profile?tab=billing",
+    to: "/dashboard/settings?tab=billing",
   },
 ];
 
@@ -111,13 +112,36 @@ export default function Dashboard() {
         </NavLink>
       </section>
 
+      {(() => {
+        const completeness = computeSenderProfileCompleteness(user?.senderProfile);
+        if (!user || completeness.percent >= 80) return null;
+        return (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-lg border border-brand/25 bg-brand/5 px-4 py-2.5">
+            <div className="min-w-0 flex items-center gap-3">
+              <span className="font-mono text-xs font-semibold text-brand-300 tabular-nums shrink-0">
+                {completeness.percent}%
+              </span>
+              <p className="text-xs text-gray-300 truncate">
+                Sender profile incomplete. Add your pitch &amp; proof point for sharper AI emails with zero placeholders.
+              </p>
+            </div>
+            <NavLink
+              to="/dashboard/profile"
+              className="text-xs font-semibold text-brand-300 hover:text-white whitespace-nowrap shrink-0"
+            >
+              Complete Profile →
+            </NavLink>
+          </div>
+        );
+      })()}
+
       <section className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
         {summaryCards.map((card) => {
           const SummaryIcon = card.icon;
           return (
             <article
               key={card.label}
-              className="rounded-lg border border-white/10 bg-surface-900 p-4 py-2"
+              className="rounded-lg border border-white/10 bg-surface-900 px-4 py-2"
             >
               <div className="flex items-center justify-between">
                 <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">{card.label}</p>
@@ -126,11 +150,11 @@ export default function Dashboard() {
                 </span>
               </div>
               {card.value === null ? (
-                <div className="mt-2.5 h-6 w-20 animate-pulse rounded bg-white/10" aria-label="Loading metric" />
+                <div className="mt-1.5 h-6 w-20 animate-pulse rounded bg-white/10" aria-label="Loading metric" />
               ) : (
-                <p className="mt-2 text-base sm:text-lg font-semibold text-white tracking-tight font-mono tabular-nums">{card.value}</p>
+                <p className="mt-1 text-base sm:text-lg font-semibold text-white tracking-tight font-mono tabular-nums">{card.value}</p>
               )}
-              <p className="mt-1 text-xs text-gray-400">{card.detail}</p>
+              <p className="mt-0.5 text-xs text-gray-400">{card.detail}</p>
             </article>
           );
         })}
@@ -144,7 +168,7 @@ export default function Dashboard() {
               <NavLink
                 key={action.to}
                 to={action.to}
-                className="group rounded-lg border border-white/10 bg-surface-900 p-4 py-2 transition hover:border-white/20 hover:bg-white/5"
+                className="group rounded-lg border border-white/10 bg-surface-900 p-4 transition hover:border-white/20 hover:bg-white/5"
               >
                 <p className="mt-1 text-[15px] font-semibold text-white">{action.title}</p>
                 <p className="mt-1 text-xs sm:text-[13px] leading-relaxed text-gray-400">{action.description}</p>

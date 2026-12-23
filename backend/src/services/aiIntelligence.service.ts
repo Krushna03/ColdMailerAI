@@ -9,6 +9,10 @@ import { SequenceEnrollment } from "../models/SequenceEnrollment.model.js";
 import { Email } from "../models/Email.model.js";
 import User from "../models/User.model.js";
 import { generateAIContent } from "./ai.service.js";
+import {
+  sanitizeAndValidateEmail,
+  appendSignatureBlock,
+} from "../utils/emailQualityGuard.js";
 import { syncLeadStatsFromEmails } from "./lead.service.js";
 import { logActivity } from "./activity.service.js";
 import { ApiError } from "../utils/ApiError.js";
@@ -434,6 +438,16 @@ export async function generateContextualEmailService(
   } catch (parseErr) {
     console.warn("[AI Intelligence] Could not parse JSON response from LLM, using fallback text:", parseErr);
   }
+
+  // Strip em-dashes/markdown fences via shared quality guard
+  const qualityCheck = sanitizeAndValidateEmail(parsedResult.subject, parsedResult.body, {
+    maxWords: 160,
+  });
+  parsedResult.subject = qualityCheck.cleanedSubject || parsedResult.subject;
+  parsedResult.body = appendSignatureBlock(
+    qualityCheck.cleanedBody || parsedResult.body,
+    user?.senderProfile?.signatureBlock
+  );
 
   // 5. Store Email document in DB
   const emailDoc = await Email.create({

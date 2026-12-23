@@ -1,22 +1,13 @@
 import React, { useState, useEffect } from "react";
 import {
-  Sparkles,
   User,
-  Building2,
   Target,
   Send,
   MessageSquare,
-  Layers,
   Copy,
   Check,
-  ChevronRight,
   Loader2,
-  ArrowRight,
-  Flame,
-  Clock,
-  Briefcase,
-  HelpCircle,
-  Wand2,
+  Clock
 } from "lucide-react";
 import {
   Dialog,
@@ -34,6 +25,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../ui/select";
+import { useSelector } from "react-redux";
+import { RootState } from "../../context/store";
 import { useLeads } from "../../hooks/useLeads";
 import {
   useLeadAIContext,
@@ -88,6 +81,7 @@ export function ContextualAIGeneratorModal({
   replyContext,
 }: ContextualAIGeneratorModalProps) {
   const { toast } = useToast();
+  const currentUser = useSelector((state: RootState) => state.auth.userData);
   const [selectedLeadId, setSelectedLeadId] = useState<string>(initialLeadId || "");
   const [copiedSubject, setCopiedSubject] = useState(false);
   const [copiedBody, setCopiedBody] = useState(false);
@@ -162,6 +156,15 @@ export function ContextualAIGeneratorModal({
     setCompanyDomain("");
     setCompanyIndustry("");
 
+    // Prefill sender fields from saved Sender Profile
+    const sp = currentUser?.senderProfile;
+    if (sp) {
+      setSenderName(sp.name || currentUser?.username || "");
+      setSenderCompany(sp.company || "");
+      setSenderValueProp(sp.valueProposition || "");
+      if (sp.defaultTone) setTone(sp.defaultTone);
+    }
+
     if (replyContext) {
       setCampaignGoal(
         replyContext.suggestedAction ||
@@ -228,12 +231,18 @@ export function ContextualAIGeneratorModal({
   const { planUsage } = usePlanUsage();
   const { data: mailboxesData } = useMailboxes();
   const sendEmailMutation = useSendGeneratedEmail();
-  const mailboxes = (mailboxesData || []).filter((mb: any) => mb.status === "active");
+  const mailboxes = (mailboxesData || [])
+    .filter((mb: any) => mb.status === "active")
+    .sort((a: any, b: any) => (a.provider === "gmail" ? -1 : b.provider === "gmail" ? 1 : 0));
   const [selectedMailboxId, setSelectedMailboxId] = useState<string>("");
   const [confirmingSend, setConfirmingSend] = useState(false);
 
+  const defaultMailbox =
+    mailboxes.find((mb: any) => mb.provider === "gmail") ||
+    mailboxes.find((mb: any) => mb.isDefault) ||
+    mailboxes[0];
   const activeSelectedMailbox = mailboxes.find(
-    (mb: any) => mb._id === (selectedMailboxId || mailboxes[0]?._id)
+    (mb: any) => mb._id === (selectedMailboxId || defaultMailbox?._id)
   );
 
   const maxRegenerations: number | null =
@@ -251,7 +260,7 @@ export function ContextualAIGeneratorModal({
       });
       return;
     }
-    const targetMailboxId = selectedMailboxId || mailboxes[0]?._id;
+    const targetMailboxId = selectedMailboxId || defaultMailbox?._id;
     if (!targetMailboxId) {
       toast({
         title: "No Mailbox Selected",
@@ -878,7 +887,7 @@ export function ContextualAIGeneratorModal({
                       {mailboxes.length > 0 ? (
                         <Select
                           disabled={isGenerating || sendEmailMutation.isPending}
-                          value={selectedMailboxId || mailboxes[0]?._id}
+                          value={selectedMailboxId || defaultMailbox?._id}
                           onValueChange={(val) => {
                             setSelectedMailboxId(val);
                             setConfirmingSend(false);
@@ -888,11 +897,19 @@ export function ContextualAIGeneratorModal({
                             <SelectValue placeholder="Select active account..." />
                           </SelectTrigger>
                           <SelectContent className="bg-surface-900 border-white/15 text-white max-h-56">
-                            {mailboxes.map((mb: any) => (
-                              <SelectItem key={mb._id} value={mb._id} className="text-xs font-mono">
-                                {mb.email} ({mb.sentToday ?? 0}/{mb.dailyLimit ?? "—"} today)
-                              </SelectItem>
-                            ))}
+                            {mailboxes.map((mb: any) => {
+                              const providerLabel =
+                                mb.provider === "gmail"
+                                  ? "Gmail"
+                                  : mb.provider === "outlook"
+                                    ? "Outlook"
+                                    : "SMTP";
+                              return (
+                                <SelectItem key={mb._id} value={mb._id} className="text-xs font-mono">
+                                  {mb.email} · {providerLabel} ({mb.sentToday ?? 0}/{mb.dailyLimit ?? "—"} today)
+                                </SelectItem>
+                              );
+                            })}
                           </SelectContent>
                         </Select>
                       ) : (
