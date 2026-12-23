@@ -401,10 +401,23 @@ export function useBatchJobStatus(jobId?: string) {
     refetchInterval: (queryState) => {
       const job = queryState.state.data;
       if (!job) return 1000;
-      if (TERMINAL_STATUSES.includes(job.status)) {
-        return false;
+      const isGenerating = !TERMINAL_STATUSES.includes(job.status);
+      if (isGenerating) {
+        return 1000;
       }
-      return 1000;
+      const hasActiveSends =
+        (job.sendQueuedCount ?? 0) > 0 ||
+        Boolean(
+          job.results?.some((r) =>
+            r.sendStatus === "queued" ||
+            r.sendStatus === "scheduled" ||
+            r.sendStatus === "sending"
+          )
+        );
+      if (hasActiveSends) {
+        return 3000;
+      }
+      return false;
     },
   });
 
@@ -452,6 +465,40 @@ export function useBatchJobs() {
     getNextPageParam: (lastPage) =>
       lastPage.hasMore ? lastPage.page + 1 : undefined,
     staleTime: 30_000,
+  });
+}
+
+// POST /api/v1/email/batch-jobs/:jobId/send — queue batch emails via SendJob queue
+export interface SendBatchEmailsPayload {
+  jobId: string;
+  mailboxId: string;
+  resultIds?: string[];
+  delaySeconds?: number;
+  overrides?: Record<string, { subject?: string; body?: string }>;
+}
+
+export function useSendBatchEmails() {
+  const queryClient = useQueryClient();
+
+  return useMutation<any, Error, SendBatchEmailsPayload>({
+    mutationFn: async ({ jobId, mailboxId, resultIds, delaySeconds = 8, overrides }) => {
+      const res = await api.post(`/api/v1/email/batch-jobs/${jobId}/send`, {
+        mailboxId,
+        resultIds,
+        delaySeconds,
+        overrides,
+      });
+      if (!res.data.success) {
+        throw new Error(res.data.message || "Failed to queue batch emails");
+      }
+      return res.data;
+    },
+    onSuccess: (_data, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["batchJobs"] });
+      queryClient.invalidateQueries({ queryKey: ["batchJob", variables.jobId] });
+      queryClient.invalidateQueries({ queryKey: ["emailHistory"] });
+      queryClient.invalidateQueries({ queryKey: queryKeys.leadsAll });
+    },
   });
 }
 

@@ -6,6 +6,13 @@
       "skillPath": "skills/taste-skill/SKILL.md",
       "source": "Leonxlnx/taste-skill",
       "sourceType": "github"
+    },
+    "opendesigner": {
+      "commit": "93b5b4378aa3beb62309e65ad1f53c90e6c6280c",
+      "computedHash": "450fa957587622cc160202f0a57b7c6837251f8379e75661089b4c051b4bd8c0",
+      "skillPath": "skills/opendesigner/SKILL.md",
+      "source": "ckryptickunal/OpenDesigner",
+      "sourceType": "github"
     }
   },
   "version": 2

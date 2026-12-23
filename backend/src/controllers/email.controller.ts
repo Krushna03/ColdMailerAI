@@ -33,6 +33,7 @@ import {
 import { validateBatchGeneration } from "../validators/lead.validators.js";
 import { Mailbox } from "../models/Mailbox.model.js";
 import { Lead } from "../models/Lead.model.js";
+import { createBatchSendJobsService } from "../services/sendJob.service.js";
 import { sendEmailViaMailbox } from "../services/mailboxSender.service.js";
 import { ApiError } from "../utils/ApiError.js";
 
@@ -409,6 +410,57 @@ const deleteBatchJob = asyncHandler(async (req: Request, res: Response) => {
 });
 
 /**
+ * Queue eligible emails from a batch job into the SendJob queue
+ * POST /api/v1/email/batch-jobs/:jobId/send
+ */
+const sendBatchEmails = asyncHandler(async (req: Request, res: Response) => {
+  if (!validateUserAuth(req.user, res)) return;
+
+  const { jobId } = req.params;
+  if (!jobId) {
+    throw new ApiError(400, "Job ID is required");
+  }
+
+  const { mailboxId, resultIds, delaySeconds = 8, overrides } = req.body || {};
+  const workspaceId = (req as any).workspaceId;
+
+  let targetMailboxId = mailboxId;
+  if (!targetMailboxId) {
+    const defaultMailbox = await Mailbox.findOne({
+      ...(workspaceId ? { workspaceId } : { userId: req.user!._id }),
+      status: "active",
+    }).sort({ isDefault: -1, createdAt: 1 });
+
+    if (!defaultMailbox) {
+      throw new ApiError(
+        400,
+        "No active mailbox found. Please connect a mailbox first."
+      );
+    }
+    targetMailboxId = defaultMailbox._id;
+  }
+
+  const result = await createBatchSendJobsService({
+    batchJobId: Array.isArray(jobId) ? jobId[0] : jobId,
+    userId: req.user!._id,
+    workspaceId,
+    mailboxId: targetMailboxId,
+    resultIds: Array.isArray(resultIds) ? resultIds : undefined,
+    delaySeconds: typeof delaySeconds === "number" ? delaySeconds : Number(delaySeconds) || 8,
+    overrides: overrides && typeof overrides === "object" ? overrides : undefined,
+  });
+
+  return res.status(200).json({
+    success: true,
+    message:
+      result.queuedCount > 0
+        ? `Queued ${result.queuedCount} email${result.queuedCount === 1 ? "" : "s"} for sending.`
+        : "No eligible emails were queued.",
+    data: result,
+  });
+});
+
+/**
  * Send a generated email directly through a connected mailbox
  * POST /api/v1/email/:id/send
  */
@@ -658,6 +710,7 @@ export {
   getBatchJobStatus,
   getBatchJobs,
   deleteBatchJob,
+  sendBatchEmails,
   sendGeneratedEmail,
   getLeadAIContext,
   generateContextualEmail,

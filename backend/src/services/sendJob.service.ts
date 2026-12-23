@@ -1,5 +1,6 @@
 import { Types } from "mongoose";
 import { SendJob, ISendJob, ISendJobDocument, SendJobStatus } from "../models/SendJob.model.js";
+import { BatchJob, BatchResultSendStatus } from "../models/BatchJob.model.js";
 import { EmailEvent, EmailEventType } from "../models/EmailEvent.model.js";
 import { Sequence } from "../models/Sequence.model.js";
 import { SequenceStep } from "../models/SequenceStep.model.js";
@@ -164,6 +165,340 @@ export async function createSendJob(params: CreateSendJobParams): Promise<ISendJ
 }
 
 /**
+ * Parse a Subject: line and body from raw AI-generated email text.
+ */
+export function parseSubjectAndBody(
+  rawText: string,
+  fallbackSubject: string = "Quick question"
+): { subject: string; body: string } {
+  const raw = rawText || "";
+  const lines = raw.split("\n");
+  const subjectLineIndex = lines.findIndex((l: string) => /^Subject:\s*/i.test(l.trim()));
+
+  if (subjectLineIndex !== -1) {
+    const subject = lines[subjectLineIndex].trim().replace(/^Subject:\s*/i, "").trim();
+    const rest = [...lines.slice(0, subjectLineIndex), ...lines.slice(subjectLineIndex + 1)]
+      .join("\n")
+      .trim();
+    return {
+      subject: subject || fallbackSubject,
+      body: rest || raw.trim(),
+    };
+  }
+
+  return {
+    subject: fallbackSubject,
+    body: raw.trim(),
+  };
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+export function plainTextToHtml(text: string): string {
+  const normalized = (text || "").replace(/\r\n/g, "\n").trim();
+  if (!normalized) return "";
+  return normalized
+    .split(/\n{2,}/)
+    .map((paragraph) => `<p>${escapeHtml(paragraph).replace(/\n/g, "<br/>")}</p>`)
+    .join("");
+}
+
+function mapSendJobStatusToBatchResultStatus(status: SendJobStatus): BatchResultSendStatus {
+  switch (status) {
+    case "scheduled":
+      return "scheduled";
+    case "queued":
+    case "retry":
+      return "queued";
+    case "sending":
+      return "sending";
+    case "sent":
+    case "delivered":
+      return "sent";
+    case "bounced":
+      return "bounced";
+    case "cancelled":
+      return "cancelled";
+    case "failed":
+    case "dead_letter":
+    default:
+      return "failed";
+  }
+}
+
+/**
+ * Sync a SendJob status back onto its parent BatchJob result and summary counters.
+ */
+export async function syncBatchJobResultFromSendJob(job: ISendJobDocument): Promise<void> {
+  if (!job.batchJobId) return;
+
+  try {
+    const batchJob = await BatchJob.findById(job.batchJobId);
+    if (!batchJob) return;
+
+    const resultEntry = batchJob.results.find((r) => {
+      if (r.sendJobId && String(r.sendJobId) === String(job._id)) return true;
+      if (job.emailId && r.emailId && String(r.emailId) === String(job.emailId)) return true;
+      return false;
+    });
+
+    if (resultEntry) {
+      resultEntry.sendJobId = job._id;
+      resultEntry.sendStatus = mapSendJobStatusToBatchResultStatus(job.status);
+      if (job.status === "sent" || job.status === "delivered") {
+        resultEntry.sentAt = job.completedAt || new Date();
+        resultEntry.sendError = null;
+      } else if (
+        job.status === "dead_letter" ||
+        job.status === "bounced" ||
+        job.status === "failed" ||
+        job.status === "cancelled"
+      ) {
+        resultEntry.sendError = job.lastError || `Send ${job.status}`;
+      } else if (job.status === "queued" || job.status === "scheduled" || job.status === "sending") {
+        resultEntry.sendError = null;
+      }
+    }
+
+    let sentCount = 0;
+    let sendQueuedCount = 0;
+    let sendFailedCount = 0;
+    for (const r of batchJob.results) {
+      if (r.sendStatus === "sent") sentCount++;
+      else if (r.sendStatus === "queued" || r.sendStatus === "scheduled" || r.sendStatus === "sending") {
+        sendQueuedCount++;
+      } else if (r.sendStatus === "failed" || r.sendStatus === "bounced") {
+        sendFailedCount++;
+      }
+    }
+
+    batchJob.sentCount = sentCount;
+    batchJob.sendQueuedCount = sendQueuedCount;
+    batchJob.sendFailedCount = sendFailedCount;
+    await batchJob.save();
+  } catch (err) {
+    console.error("[BatchJobSync] Failed to sync send job status:", err);
+  }
+}
+
+/**
+ * Enqueue eligible drafts from a BatchJob into the unified SendJob queue.
+ */
+export async function createBatchSendJobsService({
+  batchJobId,
+  userId,
+  workspaceId,
+  mailboxId,
+  resultIds,
+  delaySeconds = 8,
+  overrides,
+}: {
+  batchJobId: string | Types.ObjectId;
+  userId: string | Types.ObjectId;
+  workspaceId?: string | Types.ObjectId | null;
+  mailboxId: string | Types.ObjectId;
+  resultIds?: string[];
+  delaySeconds?: number;
+  overrides?: Record<string, { subject?: string; body?: string }>;
+}) {
+  const scope: any = { _id: new Types.ObjectId(String(batchJobId)) };
+  if (workspaceId) {
+    scope.workspaceId = new Types.ObjectId(String(workspaceId));
+  } else {
+    scope.userId = new Types.ObjectId(String(userId));
+  }
+
+  const batchJob = await BatchJob.findOne(scope);
+  if (!batchJob) {
+    throw new ApiError(404, "Batch job not found");
+  }
+
+  const mailbox = await Mailbox.findById(new Types.ObjectId(String(mailboxId)));
+  if (!mailbox || mailbox.status !== "active") {
+    throw new ApiError(400, "Selected mailbox is not active or not found.");
+  }
+
+  if (workspaceId && String(mailbox.workspaceId) !== String(workspaceId)) {
+    throw new ApiError(403, "Access denied to this mailbox in current workspace");
+  }
+
+  const targetIdsSet =
+    Array.isArray(resultIds) && resultIds.length > 0
+      ? new Set(resultIds.map((id) => String(id)))
+      : null;
+
+  const fallbackSubject = batchJob.purpose?.trim()
+    ? batchJob.purpose.trim().slice(0, 80)
+    : "Quick question";
+
+  const safeDelayMs = Math.max(0, Math.min(60, Number(delaySeconds) || 0)) * 1000;
+  const nowMs = Date.now();
+  const createdJobs: ISendJobDocument[] = [];
+  const skippedReasons: Array<{ resultId: string; leadEmail: string; reason: string }> = [];
+
+  for (const res of batchJob.results) {
+    const resId = res._id ? String(res._id) : "";
+    if (targetIdsSet && !targetIdsSet.has(resId)) {
+      continue;
+    }
+
+    if (!res.success || !res.generatedEmail) {
+      skippedReasons.push({
+        resultId: resId,
+        leadEmail: res.leadEmail || "",
+        reason: "Draft generation failed or empty",
+      });
+      continue;
+    }
+
+    if (
+      res.sendStatus === "sent" ||
+      res.sendStatus === "queued" ||
+      res.sendStatus === "scheduled" ||
+      res.sendStatus === "sending"
+    ) {
+      skippedReasons.push({
+        resultId: resId,
+        leadEmail: res.leadEmail || "",
+        reason: `Already ${res.sendStatus}`,
+      });
+      continue;
+    }
+
+    const to = (res.leadEmail || "").trim();
+    if (!to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
+      skippedReasons.push({
+        resultId: resId,
+        leadEmail: to,
+        reason: "Invalid or missing recipient email",
+      });
+      continue;
+    }
+
+    const idempotencyKey = `batch_${batchJob._id}_res_${resId || res.emailId || res.leadId}`;
+    const existingJob = await SendJob.findOne({ idempotencyKey });
+    if (existingJob && ["queued", "scheduled", "sending", "sent", "delivered"].includes(existingJob.status)) {
+      skippedReasons.push({
+        resultId: resId,
+        leadEmail: to,
+        reason: `Already ${existingJob.status} in send queue`,
+      });
+      continue;
+    }
+
+    const parsed = parseSubjectAndBody(res.generatedEmail, fallbackSubject);
+    const override = overrides?.[resId];
+    const subject = (override?.subject ?? parsed.subject).trim() || fallbackSubject;
+    const text = (override?.body ?? parsed.body).trim();
+    const html = plainTextToHtml(text);
+
+    if (!text) {
+      skippedReasons.push({
+        resultId: resId,
+        leadEmail: to,
+        reason: "Email body is empty",
+      });
+      continue;
+    }
+
+    const indexInBatch = createdJobs.length;
+    const scheduledFor = new Date(nowMs + indexInBatch * safeDelayMs);
+    const isReadyNow = indexInBatch === 0 || safeDelayMs === 0;
+    const initialStatus: SendJobStatus = isReadyNow ? "queued" : "scheduled";
+
+    const wsId = batchJob.workspaceId || mailbox.workspaceId;
+
+    let sendJob: ISendJobDocument;
+    if (existingJob) {
+      // Allow re-queuing a previously failed/cancelled/bounced batch send job
+      existingJob.mailboxId = mailbox._id;
+      existingJob.status = initialStatus;
+      existingJob.scheduledFor = scheduledFor;
+      existingJob.queuedAt = isReadyNow ? new Date() : null;
+      existingJob.attempts = 0;
+      existingJob.nextAttemptAt = null;
+      existingJob.lockedAt = null;
+      existingJob.lockedBy = null;
+      existingJob.lastError = null;
+      existingJob.messagePayload = { to, subject, html, text };
+      await existingJob.save();
+      sendJob = existingJob;
+    } else {
+      sendJob = await SendJob.create({
+        workspaceId: wsId,
+        userId: new Types.ObjectId(String(userId)),
+        batchJobId: batchJob._id,
+        sequenceId: null,
+        stepId: null,
+        stepOrder: null,
+        enrollmentId: null,
+        leadId: res.leadId,
+        mailboxId: mailbox._id,
+        emailId: res.emailId || null,
+        status: initialStatus,
+        priority: 6,
+        scheduledFor,
+        queuedAt: isReadyNow ? new Date() : null,
+        attempts: 0,
+        maxAttempts: 3,
+        errorHistory: [],
+        messagePayload: { to, subject, html, text },
+        idempotencyKey,
+      });
+    }
+
+    await recordEmailEvent({
+      workspaceId: wsId,
+      userId,
+      type: initialStatus,
+      leadId: res.leadId,
+      sendJobId: sendJob._id,
+      mailboxId: mailbox._id,
+      emailId: res.emailId || null,
+      metadata: { scheduledFor, batchJobId: batchJob._id },
+    });
+
+    res.sendStatus = initialStatus === "queued" ? "queued" : "scheduled";
+    res.sendJobId = sendJob._id;
+    res.sendError = null;
+    createdJobs.push(sendJob);
+  }
+
+  let sentCount = 0;
+  let sendQueuedCount = 0;
+  let sendFailedCount = 0;
+  for (const r of batchJob.results) {
+    if (r.sendStatus === "sent") sentCount++;
+    else if (r.sendStatus === "queued" || r.sendStatus === "scheduled" || r.sendStatus === "sending") {
+      sendQueuedCount++;
+    } else if (r.sendStatus === "failed" || r.sendStatus === "bounced") {
+      sendFailedCount++;
+    }
+  }
+  batchJob.sentCount = sentCount;
+  batchJob.sendQueuedCount = sendQueuedCount;
+  batchJob.sendFailedCount = sendFailedCount;
+  await batchJob.save();
+
+  return {
+    queuedCount: createdJobs.length,
+    skippedCount: skippedReasons.length,
+    skippedReasons,
+    sentCount,
+    sendQueuedCount,
+    sendFailedCount,
+    jobIds: createdJobs.map((j) => j._id),
+  };
+}
+
+/**
  * Atomically claim due SendJobs from the queue using distributed locking.
  */
 export async function claimNextSendJobs(
@@ -221,6 +556,10 @@ export async function claimNextSendJobs(
       metadata: { attempt: job.attempts, workerId },
     });
 
+    if (job.batchJobId) {
+      await syncBatchJobResultFromSendJob(job);
+    }
+
     claimedJobs.push(job);
   }
 
@@ -237,10 +576,10 @@ export async function processSendJob(job: ISendJobDocument): Promise<{
   messageId?: string;
   error?: string;
 }> {
-  // Verify lead compliance (unsubscribed / bounced) and enrollment status
+  // Verify lead compliance (unsubscribed / bounced) and enrollment status (sequence jobs only)
   const [lead, enrollment] = await Promise.all([
     Lead.findById(job.leadId),
-    SequenceEnrollment.findById(job.enrollmentId),
+    job.enrollmentId ? SequenceEnrollment.findById(job.enrollmentId) : Promise.resolve(null),
   ]);
 
   if (!lead) {
@@ -249,6 +588,7 @@ export async function processSendJob(job: ISendJobDocument): Promise<{
     job.lockedAt = null;
     job.lockedBy = null;
     await job.save();
+    if (job.batchJobId) await syncBatchJobResultFromSendJob(job);
     return { success: false, status: "cancelled", error: job.lastError };
   }
 
@@ -286,6 +626,7 @@ export async function processSendJob(job: ISendJobDocument): Promise<{
       metadata: { reason },
     });
 
+    if (job.batchJobId) await syncBatchJobResultFromSendJob(job);
     return { success: false, status: "cancelled", error: job.lastError };
   }
 
@@ -335,6 +676,7 @@ export async function processSendJob(job: ISendJobDocument): Promise<{
         metadata: { reason: "DAILY_LIMIT_EXCEEDED", rescheduledFor: tomorrow },
       });
 
+      if (job.batchJobId) await syncBatchJobResultFromSendJob(job);
       return { success: false, status: "scheduled", error: job.lastError };
     }
   }
@@ -369,12 +711,16 @@ export async function processSendJob(job: ISendJobDocument): Promise<{
       };
     }
 
-    if (trackedHtml && job.sequenceId) {
-      const seq = await Sequence.findById(job.sequenceId)
-        .select("settings.trackOpens settings.trackClicks")
-        .lean();
-      const trackOpens = seq?.settings?.trackOpens ?? true;
-      const trackClicks = seq?.settings?.trackClicks ?? true;
+    if (trackedHtml) {
+      let trackOpens = true;
+      let trackClicks = true;
+      if (job.sequenceId) {
+        const seq = await Sequence.findById(job.sequenceId)
+          .select("settings.trackOpens settings.trackClicks")
+          .lean();
+        trackOpens = seq?.settings?.trackOpens ?? true;
+        trackClicks = seq?.settings?.trackClicks ?? true;
+      }
       if (trackOpens || trackClicks) {
         trackedHtml = injectEmailTracking({
           html: trackedHtml,
@@ -445,8 +791,8 @@ export async function processSendJob(job: ISendJobDocument): Promise<{
       messageId,
     });
 
-    // Update sequence step stats
-    const step = await SequenceStep.findById(job.stepId);
+    // Update sequence step stats (sequence jobs only)
+    const step = job.stepId ? await SequenceStep.findById(job.stepId) : null;
     if (step) {
       step.stats.sentCount = (step.stats.sentCount || 0) + 1;
       step.stats.deliveredCount = (step.stats.deliveredCount || 0) + 1;
@@ -469,11 +815,14 @@ export async function processSendJob(job: ISendJobDocument): Promise<{
         workspaceId: job.workspaceId,
         leadId: job.leadId,
         type: "EMAIL_SENT",
-        title: `Cadence email sent: "${job.messagePayload.subject}" (Step ${job.stepOrder})`,
+        title: job.sequenceId
+          ? `Cadence email sent: "${job.messagePayload.subject}" (Step ${job.stepOrder})`
+          : `Bulk email sent: "${job.messagePayload.subject}"`,
         metadata: {
-          sequenceId: job.sequenceId,
-          stepId: job.stepId,
-          stepOrder: job.stepOrder,
+          sequenceId: job.sequenceId || null,
+          stepId: job.stepId || null,
+          stepOrder: job.stepOrder ?? null,
+          batchJobId: job.batchJobId || null,
           mailboxId: job.mailboxId,
           subject: job.messagePayload.subject,
           messageId,
@@ -481,8 +830,15 @@ export async function processSendJob(job: ISendJobDocument): Promise<{
       });
     }
 
-    // Advance sequence enrollment to next step
-    await advanceEnrollmentAfterSend(job, step);
+    // Sync batch job status if part of a bulk run
+    if (job.batchJobId) {
+      await syncBatchJobResultFromSendJob(job);
+    }
+
+    // Advance sequence enrollment to next step (sequence jobs only)
+    if (job.enrollmentId && job.sequenceId) {
+      await advanceEnrollmentAfterSend(job, step);
+    }
 
     return { success: true, status: "sent", messageId };
   } catch (err: any) {
@@ -535,17 +891,22 @@ async function handleSendJobFailure(
     // Update lead status to bounced
     await Lead.findByIdAndUpdate(job.leadId, { status: "bounced" });
 
-    // Stop sequence enrollment
-    await SequenceEnrollment.findByIdAndUpdate(job.enrollmentId, {
-      status: "stopped",
-      stopReason: "bounced",
-    });
+    // Stop sequence enrollment (sequence jobs only)
+    if (job.enrollmentId) {
+      await SequenceEnrollment.findByIdAndUpdate(job.enrollmentId, {
+        status: "stopped",
+        stopReason: "bounced",
+      });
+    }
 
-    // Increment step failure count
-    await SequenceStep.findByIdAndUpdate(job.stepId, {
-      $inc: { "stats.failedCount": 1 },
-    });
+    // Increment step failure count (sequence jobs only)
+    if (job.stepId) {
+      await SequenceStep.findByIdAndUpdate(job.stepId, {
+        $inc: { "stats.failedCount": 1 },
+      });
+    }
 
+    if (job.batchJobId) await syncBatchJobResultFromSendJob(job);
     return { success: false, status: "bounced", error: errorMessage };
   }
 
@@ -575,6 +936,7 @@ async function handleSendJobFailure(
       metadata: { attempt: job.attempts, nextAttemptAt, error: errorMessage },
     });
 
+    if (job.batchJobId) await syncBatchJobResultFromSendJob(job);
     return { success: false, status: "retry", error: errorMessage };
   } else {
     // Max attempts exhausted: move to Dead Letter Queue
@@ -598,11 +960,14 @@ async function handleSendJobFailure(
       metadata: { finalAttempt: job.attempts, error: errorMessage },
     });
 
-    // Increment step failure count
-    await SequenceStep.findByIdAndUpdate(job.stepId, {
-      $inc: { "stats.failedCount": 1 },
-    });
+    // Increment step failure count (sequence jobs only)
+    if (job.stepId) {
+      await SequenceStep.findByIdAndUpdate(job.stepId, {
+        $inc: { "stats.failedCount": 1 },
+      });
+    }
 
+    if (job.batchJobId) await syncBatchJobResultFromSendJob(job);
     return { success: false, status: "dead_letter", error: errorMessage };
   }
 }

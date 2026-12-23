@@ -1028,22 +1028,18 @@ export default function InboxReplies() {
                             </div>
                           </div>
 
-                          <div className="flex items-start gap-1.5 text-right shrink-0">
-                            <Calendar className="h-3.5 w-3.5 text-gray-400 mt-0.5 shrink-0" />
-                            <div className="text-left">
-                              <div className="text-[10px] text-gray-400 leading-tight">
-                                {isOutbound ? "Sent:" : "Received:"}
-                              </div>
-                              <div className="text-[11px] text-white font-mono leading-tight">
-                                {new Date(entry.timestamp).toLocaleString([], {
-                                  month: "short",
-                                  day: "numeric",
-                                  year: "numeric",
-                                  hour: "numeric",
-                                  minute: "2-digit",
-                                })}
-                              </div>
-                            </div>
+                          <div className="flex items-center gap-1.5 text-[11px] text-gray-400 shrink-0 whitespace-nowrap">
+                            <Calendar className="h-3.5 w-3.5 text-gray-400 shrink-0" />
+                            <span>{isOutbound ? "Sent" : "Received"}</span>
+                            <span className="font-mono text-white tabular-nums">
+                              {new Date(entry.timestamp).toLocaleString([], {
+                                month: "short",
+                                day: "numeric",
+                                year: "numeric",
+                                hour: "numeric",
+                                minute: "2-digit",
+                              })}
+                            </span>
                           </div>
                         </div>
 

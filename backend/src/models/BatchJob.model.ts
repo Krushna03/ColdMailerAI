@@ -11,6 +11,19 @@ export const BATCH_JOB_STATUSES = [
 
 export type BatchJobStatus = (typeof BATCH_JOB_STATUSES)[number];
 
+export const BATCH_RESULT_SEND_STATUSES = [
+  "not_sent",
+  "queued",
+  "scheduled",
+  "sending",
+  "sent",
+  "failed",
+  "bounced",
+  "cancelled",
+] as const;
+
+export type BatchResultSendStatus = (typeof BATCH_RESULT_SEND_STATUSES)[number];
+
 export interface IBatchJobResult {
   _id?: Types.ObjectId;
   leadId: Types.ObjectId;
@@ -21,6 +34,10 @@ export interface IBatchJobResult {
   emailId?: Types.ObjectId | null;
   generatedEmail?: string | null;
   error?: string | null;
+  sendStatus?: BatchResultSendStatus;
+  sendJobId?: Types.ObjectId | null;
+  sentAt?: Date | null;
+  sendError?: string | null;
 }
 
 export interface IBatchJob {
@@ -34,6 +51,9 @@ export interface IBatchJob {
   processedLeads: number;
   successCount: number;
   failureCount: number;
+  sentCount?: number;
+  sendQueuedCount?: number;
+  sendFailedCount?: number;
   instructions: string;
   purpose: string;
   tone: string;
@@ -74,6 +94,24 @@ const BatchJobResultSchema = new Schema<IBatchJobResult>({
     default: null,
   },
   error: {
+    type: String,
+    default: null,
+  },
+  sendStatus: {
+    type: String,
+    enum: BATCH_RESULT_SEND_STATUSES,
+    default: "not_sent",
+  },
+  sendJobId: {
+    type: Schema.Types.ObjectId,
+    ref: "SendJob",
+    default: null,
+  },
+  sentAt: {
+    type: Date,
+    default: null,
+  },
+  sendError: {
     type: String,
     default: null,
   },
@@ -122,6 +160,18 @@ const BatchJobSchema = new Schema<IBatchJob>(
       default: 0,
     },
     failureCount: {
+      type: Number,
+      default: 0,
+    },
+    sentCount: {
+      type: Number,
+      default: 0,
+    },
+    sendQueuedCount: {
+      type: Number,
+      default: 0,
+    },
+    sendFailedCount: {
       type: Number,
       default: 0,
     },

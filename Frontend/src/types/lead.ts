@@ -111,6 +111,32 @@ export interface ImportJobSummary {
   maxAttempts?: number;
 }
 
+export type BatchResultSendStatus =
+  | "not_sent"
+  | "queued"
+  | "scheduled"
+  | "sending"
+  | "sent"
+  | "failed"
+  | "bounced"
+  | "cancelled";
+
+export interface BatchJobResult {
+  _id?: string;
+  leadId: string;
+  leadName: string;
+  leadEmail: string;
+  leadCompany?: any;
+  success: boolean;
+  emailId?: string | null;
+  generatedEmail?: string | null;
+  error?: string | null;
+  sendStatus?: BatchResultSendStatus;
+  sendJobId?: string | null;
+  sentAt?: string | null;
+  sendError?: string | null;
+}
+
 export interface BatchJobSummary {
   _id: string;
   userId?: string;
@@ -121,7 +147,10 @@ export interface BatchJobSummary {
   failedCount: number;
   successCount?: number;
   failureCount?: number;
-  results?: any[];
+  sentCount?: number;
+  sendQueuedCount?: number;
+  sendFailedCount?: number;
+  results?: BatchJobResult[];
   leadIds?: string[];
   purpose?: string;
   tone?: string;

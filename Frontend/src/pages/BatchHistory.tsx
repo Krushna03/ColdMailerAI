@@ -22,11 +22,13 @@ import {
   Mail,
   Loader2,
   Trash2,
+  Send,
 } from "lucide-react";
 import Seo from "../components/common/Seo";
 import ConfirmDeleteDialog from "../components/common/ConfirmDeleteDialog";
+import BatchSendDialog from "../components/leads/BatchSendDialog";
 import { format } from "date-fns";
-import { BatchJobSummary } from "../types/lead";
+import { BatchJobResult, BatchJobSummary } from "../types/lead";
 
 export default function BatchHistory() {
   const { toast } = useToast();
@@ -46,8 +48,10 @@ export default function BatchHistory() {
   const [deletingJobId, setDeletingJobId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [emailModalOpen, setEmailModalOpen] = useState(false);
-  const [selectedResult, setSelectedResult] = useState<any | null>(null);
+  const [selectedResult, setSelectedResult] = useState<BatchJobResult | null>(null);
   const [copied, setCopied] = useState(false);
+  const [sendDialogOpen, setSendDialogOpen] = useState(false);
+  const [sendTargetResult, setSendTargetResult] = useState<BatchJobResult | null>(null);
 
   const sidebarScrollRef = useRef<HTMLDivElement>(null);
 
@@ -112,6 +116,78 @@ export default function BatchHistory() {
       setSelectedJobId(jobsList[0]._id);
     }
   }, [jobsList, selectedJobId]);
+
+  // Count eligible unsent drafts for the selected batch
+  const unsentEligibleCount = useMemo(() => {
+    const results: BatchJobResult[] = selectedJob?.results || [];
+    return results.filter(
+      (r) =>
+        r.success &&
+        r.generatedEmail &&
+        r.leadEmail &&
+        /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.leadEmail.trim()) &&
+        (!r.sendStatus ||
+          r.sendStatus === "not_sent" ||
+          r.sendStatus === "failed" ||
+          r.sendStatus === "bounced" ||
+          r.sendStatus === "cancelled")
+    ).length;
+  }, [selectedJob]);
+
+  const getSendStatusBadge = (status?: string) => {
+    switch (status) {
+      case "sent":
+        return (
+          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 text-[11px] font-medium text-emerald-400">
+            <CheckCircle2 className="h-3 w-3" /> Sent
+          </span>
+        );
+      case "queued":
+      case "scheduled":
+        return (
+          <span className="inline-flex items-center gap-1 rounded-full bg-brand/10 border border-brand/20 px-2 py-0.5 text-[11px] font-medium text-brand-300">
+            <Clock className="h-3 w-3" /> {status === "scheduled" ? "Scheduled" : "Queued"}
+          </span>
+        );
+      case "sending":
+        return (
+          <span className="inline-flex items-center gap-1 rounded-full bg-brand/15 border border-brand/30 px-2 py-0.5 text-[11px] font-medium text-brand-300 animate-pulse">
+            <Loader2 className="h-3 w-3 animate-spin" /> Sending
+          </span>
+        );
+      case "bounced":
+      case "failed":
+        return (
+          <span className="inline-flex items-center gap-1 rounded-full bg-red-500/10 border border-red-500/20 px-2 py-0.5 text-[11px] font-medium text-red-400">
+            <XCircle className="h-3 w-3" /> {status === "bounced" ? "Bounced" : "Send Failed"}
+          </span>
+        );
+      case "cancelled":
+        return (
+          <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-medium text-gray-400">
+            Cancelled
+          </span>
+        );
+      default:
+        return (
+          <span className="inline-flex items-center gap-1 rounded-full bg-white/5 border border-white/10 px-2 py-0.5 text-[11px] font-medium text-gray-300">
+            Draft
+          </span>
+        );
+    }
+  };
+
+  const canSendResult = (res: BatchJobResult) =>
+    Boolean(
+      res.success &&
+        res.generatedEmail &&
+        res.leadEmail &&
+        (!res.sendStatus ||
+          res.sendStatus === "not_sent" ||
+          res.sendStatus === "failed" ||
+          res.sendStatus === "bounced" ||
+          res.sendStatus === "cancelled")
+    );
 
   // Filter results of selected job by search term
   const filteredResults = useMemo(() => {
@@ -246,10 +322,18 @@ export default function BatchHistory() {
                       <p className="text-xs font-semibold text-gray-200 truncate">
                         {(job as any).purpose || "Generated Outreach"}
                       </p>
-                      <div className="flex items-center gap-2 mt-1.5 text-[11px] text-gray-400">
+                      <div className="flex items-center gap-2 mt-1.5 text-[11px] text-gray-400 flex-wrap">
                         <span>{dateLabel}</span>
                         <span>•</span>
                         <span className="font-mono text-xs">{job.totalLeads} contacts</span>
+                        {((job.sentCount ?? 0) > 0 || (job.sendQueuedCount ?? 0) > 0) && (
+                          <>
+                            <span>•</span>
+                            <span className="font-mono text-[11px] text-emerald-400">
+                              {job.sentCount ?? 0} sent
+                            </span>
+                          </>
+                        )}
                       </div>
                     </div>
                     <ChevronRight
@@ -289,8 +373,8 @@ export default function BatchHistory() {
                       &ldquo;{selectedJob.purpose || "No custom purpose provided."}&rdquo;
                     </p>
                   </div>
-                  <div className="flex items-center gap-3 shrink-0">
-                    <div className="text-right">
+                  <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
+                    <div className="text-right mr-1">
                       <p className="text-[11px] text-gray-400">Created At</p>
                       <p className="text-xs font-medium text-white font-mono">
                         {selectedJob.createdAt
@@ -298,6 +382,20 @@ export default function BatchHistory() {
                           : "N/A"}
                       </p>
                     </div>
+                    {unsentEligibleCount > 0 && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => {
+                          setSendTargetResult(null);
+                          setSendDialogOpen(true);
+                        }}
+                        className="h-8 gap-1.5 rounded-md bg-brand px-3 text-xs font-semibold text-white hover:bg-brand-400 shadow-none"
+                      >
+                        <Send className="h-3.5 w-3.5" />
+                        Send All Unsent ({unsentEligibleCount})
+                      </Button>
+                    )}
                     <Button
                       type="button"
                       variant="outline"
@@ -313,25 +411,33 @@ export default function BatchHistory() {
                 </div>
 
                 {/* Progress Summary Metrics */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
                   <div className="rounded-md border border-white/10 bg-surface-950 p-3">
-                    <p className="text-[11px] font-medium text-gray-400 uppercase tracking-wider">Total Contacts</p>
+                    <p className="text-[11px] font-medium text-gray-400 uppercase tracking-wider">Total</p>
                     <p className="mt-1 text-lg font-semibold text-white font-mono">{selectedJob.totalLeads}</p>
                   </div>
-                  <div className="rounded-md border border-white/10 bg-surface-950 p-3">
-                    <p className="text-[11px] font-medium text-gray-400 uppercase tracking-wider">Processed</p>
-                    <p className="mt-1 text-lg font-semibold text-brand font-mono">{selectedJob.processedLeads}</p>
-                  </div>
                   <div className="rounded-md border border-emerald-500/20 bg-emerald-500/5 p-3">
-                    <p className="text-[11px] font-medium text-emerald-400 uppercase tracking-wider">Succeeded</p>
+                    <p className="text-[11px] font-medium text-emerald-400 uppercase tracking-wider">Drafts Ready</p>
                     <p className="mt-1 text-lg font-semibold text-emerald-400 font-mono">
                       {selectedJob.successCount ?? selectedJob.successfulCount ?? 0}
+                    </p>
+                  </div>
+                  <div className="rounded-md border border-brand/20 bg-brand/5 p-3">
+                    <p className="text-[11px] font-medium text-brand-300 uppercase tracking-wider">Queued</p>
+                    <p className="mt-1 text-lg font-semibold text-brand-300 font-mono">
+                      {selectedJob.sendQueuedCount ?? 0}
+                    </p>
+                  </div>
+                  <div className="rounded-md border border-emerald-500/20 bg-emerald-500/5 p-3">
+                    <p className="text-[11px] font-medium text-emerald-400 uppercase tracking-wider">Sent</p>
+                    <p className="mt-1 text-lg font-semibold text-emerald-400 font-mono">
+                      {selectedJob.sentCount ?? 0}
                     </p>
                   </div>
                   <div className="rounded-md border border-red-500/20 bg-red-500/5 p-3">
                     <p className="text-[11px] font-medium text-red-400 uppercase tracking-wider">Failed</p>
                     <p className="mt-1 text-lg font-semibold text-red-400 font-mono">
-                      {selectedJob.failureCount ?? selectedJob.failedCount ?? 0}
+                      {(selectedJob.failureCount ?? selectedJob.failedCount ?? 0) + (selectedJob.sendFailedCount ?? 0)}
                     </p>
                   </div>
                 </div>
@@ -405,14 +511,17 @@ export default function BatchHistory() {
                                 Error: {res.error}
                               </p>
                             )}
+                            {res.success && res.sendError && (res.sendStatus === "failed" || res.sendStatus === "bounced" || res.sendStatus === "cancelled") && (
+                              <p className="mt-1 text-[11px] text-red-400 font-medium">
+                                Send error: {res.sendError}
+                              </p>
+                            )}
                           </div>
 
                           <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
                             {res.success ? (
                               <>
-                                <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-400">
-                                  Success
-                                </span>
+                                {getSendStatusBadge(res.sendStatus)}
                                 <Button
                                   variant="ghost"
                                   size="sm"
@@ -424,6 +533,19 @@ export default function BatchHistory() {
                                 >
                                   <Mail className="h-3 w-3" /> View Draft
                                 </Button>
+                                {canSendResult(res) && (
+                                  <Button
+                                    size="sm"
+                                    onClick={() => {
+                                      setSendTargetResult(res);
+                                      setSendDialogOpen(true);
+                                    }}
+                                    className="h-7 gap-1 rounded-md bg-brand px-2.5 text-xs font-semibold text-white hover:bg-brand-400 shadow-none"
+                                  >
+                                    <Send className="h-3 w-3" />
+                                    {res.sendStatus === "failed" || res.sendStatus === "bounced" ? "Retry" : "Send"}
+                                  </Button>
+                                )}
                               </>
                             ) : (
                               <span className="rounded-full bg-red-500/10 px-2 py-0.5 text-[11px] font-medium text-red-400">
@@ -465,20 +587,51 @@ export default function BatchHistory() {
             </div>
           </div>
 
-          <div className="flex items-center justify-between border-t border-white/10 px-6 py-3.5 bg-surface-950">
+          <div className="flex items-center justify-between gap-3 border-t border-white/10 px-6 py-3.5 bg-surface-950">
             <span className="text-xs text-gray-400">
-              Ready to send via your email client.
+              {selectedResult?.sendStatus === "sent" && selectedResult?.sentAt
+                ? `Sent ${format(new Date(selectedResult.sentAt), "MMM d, yyyy 'at' h:mm a")}`
+                : selectedResult?.sendStatus === "queued" || selectedResult?.sendStatus === "scheduled"
+                  ? "Queued for sending."
+                  : "Ready to send via your connected mailbox."}
             </span>
-            <Button
-              onClick={() => handleCopyEmail(selectedResult?.generatedEmail)}
-              className="bg-brand text-white hover:bg-brand-400 gap-1.5 rounded-md h-8 px-3 text-xs font-medium shrink-0"
-            >
-              <Copy className="h-3.5 w-3.5" />
-              {copied ? "Copied" : "Copy Email"}
-            </Button>
+            <div className="flex items-center gap-2 shrink-0">
+              <Button
+                variant="outline"
+                onClick={() => handleCopyEmail(selectedResult?.generatedEmail)}
+                className="h-8 gap-1.5 rounded-md border-white/15 bg-surface-900 px-3 text-xs font-medium text-white hover:bg-white/5 shadow-none"
+              >
+                <Copy className="h-3.5 w-3.5" />
+                {copied ? "Copied" : "Copy Email"}
+              </Button>
+              {selectedResult && canSendResult(selectedResult) && (
+                <Button
+                  onClick={() => {
+                    setEmailModalOpen(false);
+                    setSendTargetResult(selectedResult);
+                    setSendDialogOpen(true);
+                  }}
+                  className="bg-brand text-white hover:bg-brand-400 gap-1.5 rounded-md h-8 px-3 text-xs font-semibold shadow-none"
+                >
+                  <Send className="h-3.5 w-3.5" />
+                  Send Email
+                </Button>
+              )}
+            </div>
           </div>
         </DialogContent>
       </Dialog>
+
+      {selectedJob && (
+        <BatchSendDialog
+          open={sendDialogOpen}
+          onOpenChange={setSendDialogOpen}
+          jobId={selectedJob._id}
+          jobPurpose={selectedJob.purpose}
+          allResults={selectedJob.results || []}
+          targetResult={sendTargetResult}
+        />
+      )}
 
       <ConfirmDeleteDialog
         open={!!deletingJobId}

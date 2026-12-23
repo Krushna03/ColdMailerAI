@@ -42,10 +42,11 @@ export interface ISendJob {
   _id: Types.ObjectId;
   workspaceId: Types.ObjectId;
   userId: Types.ObjectId;
-  sequenceId: Types.ObjectId;
-  stepId: Types.ObjectId;
-  stepOrder: number;
-  enrollmentId: Types.ObjectId;
+  sequenceId?: Types.ObjectId | null;
+  stepId?: Types.ObjectId | null;
+  stepOrder?: number | null;
+  enrollmentId?: Types.ObjectId | null;
+  batchJobId?: Types.ObjectId | null;
   leadId: Types.ObjectId;
   mailboxId: Types.ObjectId;
   emailId?: Types.ObjectId | null;
@@ -121,23 +122,29 @@ const SendJobSchema = new Schema<ISendJob>(
     sequenceId: {
       type: Schema.Types.ObjectId,
       ref: "Sequence",
-      required: true,
+      default: null,
       index: true,
     },
     stepId: {
       type: Schema.Types.ObjectId,
       ref: "SequenceStep",
-      required: true,
+      default: null,
       index: true,
     },
     stepOrder: {
       type: Number,
-      required: true,
+      default: null,
     },
     enrollmentId: {
       type: Schema.Types.ObjectId,
       ref: "SequenceEnrollment",
-      required: true,
+      default: null,
+      index: true,
+    },
+    batchJobId: {
+      type: Schema.Types.ObjectId,
+      ref: "BatchJob",
+      default: null,
       index: true,
     },
     leadId: {
@@ -242,6 +249,17 @@ SendJobSchema.index({ status: 1, lockedAt: 1 });
 
 SendJobSchema.index({ workspaceId: 1, status: 1, createdAt: -1 });
 
-SendJobSchema.index({ sequenceId: 1, enrollmentId: 1, stepOrder: 1 }, { unique: true, sparse: true });
+SendJobSchema.index({ batchJobId: 1, status: 1 });
+
+SendJobSchema.index(
+  { sequenceId: 1, enrollmentId: 1, stepOrder: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      sequenceId: { $type: "objectId" },
+      enrollmentId: { $type: "objectId" },
+    },
+  }
+);
 
 export const SendJob: Model<ISendJob> = mongoose.model<ISendJob>("SendJob", SendJobSchema);
