@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Mail, Plus, Trash2, Search, X, Clock, CheckCircle2, Loader2, AlertCircle, Workflow } from "lucide-react";
+import { PageHeader } from "../components/dashboard/PageHeader";
 import Seo from "../components/common/Seo";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
@@ -324,70 +325,69 @@ export default function Leads() {
   };
 
   return (
-    <div className="space-y-4 font-sans">
+    <div className="min-h-full font-sans">
       <Seo title="Contacts" path="/dashboard/leads" noIndex />
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-white/10 pb-2 -mt-[2px]">
-        <div>
-          <h1 className="text-xl font-semibold text-white tracking-tight sm:text-2xl">Contacts</h1>
-          <p className="mt-1 max-w-xl text-sm text-gray-400">
-            Manage your contact list, filter by group & status, and send tailored email campaigns.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2.5">
-          {selectedLeadIds.size > 0 ? (
-            <>
-              <Button
-                type="button"
-                disabled={generateBatch.isPending || isJobActive}
-                onClick={() => setGenerateOpen(true)}
-                title={isJobActive ? "An email generation job is currently running. Please wait for it to complete." : ""}
-                className="bg-brand text-white hover:bg-brand-400 text-xs sm:text-[13px] px-3 h-9 rounded-md shadow-none flex items-center gap-1.5 font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {isJobActive
-                  ? "Generating emails..."
-                  : `Generate emails (${selectedLeadIds.size})`}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setEnrollModalOpen(true)}
-                className="border-white/15 bg-surface-900 text-white hover:bg-white/5 text-xs sm:text-[13px] px-3 h-9 rounded-md shadow-none flex items-center gap-1.5 font-medium"
-              >
-                Add to Campaign ({selectedLeadIds.size})
-              </Button>
-              <Button
-                type="button"
-                disabled={bulkDelete.isPending || deleteLead.isPending || isJobActive}
-                onClick={() => setConfirmBulkDeleteOpen(true)}
-                title={isJobActive ? "Cannot delete contacts while bulk generation is active" : ""}
-                className="border border-red-500/30 bg-red-500/10 text-red-300 hover:bg-red-500/20 text-xs sm:text-sm px-3 h-9 rounded-md disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5"
-              >
-                {bulkDelete.isPending
-                  ? "Deleting..."
-                  : `Delete (${selectedLeadIds.size})`}
-              </Button>
-            </>
-          ) : (
-            <>
-              <Button
-                type="button"
-                onClick={() => setAddOpen(true)}
-                className="border border-white/15 bg-surface-900 text-white hover:bg-white/5 text-xs sm:text-[14px] px-3 h-8 rounded-md flex items-center gap-1.5"
-              >
-                <Plus className="h-4 w-4" />
-                Add contact
-              </Button>
-              <CsvUploadButton
-                onImport={handleBulkImport}
-                isImporting={bulkCreate.isPending}
-                categories={categories}
-                existingLeads={leads}
-                onAddCategory={() => setCategoryOpen(true)}
-              />
-            </>
-          )}
-        </div>
-      </div>
+      <PageHeader
+        title="Contacts"
+        actions={
+          <div className="flex items-center gap-2">
+            {selectedLeadIds.size > 0 ? (
+              <>
+                <Button
+                  type="button"
+                  disabled={generateBatch.isPending || isJobActive}
+                  onClick={() => setGenerateOpen(true)}
+                  title={isJobActive ? "An email generation job is currently running. Please wait for it to complete." : ""}
+                  className="bg-brand text-white hover:bg-brand-400 text-xs px-3 h-8 rounded-md shadow-none flex items-center gap-1.5 font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {isJobActive
+                    ? "Generating emails..."
+                    : `Generate emails (${selectedLeadIds.size})`}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setEnrollModalOpen(true)}
+                  className="border-white/15 bg-surface-900 text-white hover:bg-white/5 text-xs px-3 h-8 rounded-md shadow-none flex items-center gap-1.5 font-medium"
+                >
+                  Add to Campaign ({selectedLeadIds.size})
+                </Button>
+                <Button
+                  type="button"
+                  disabled={bulkDelete.isPending || deleteLead.isPending || isJobActive}
+                  onClick={() => setConfirmBulkDeleteOpen(true)}
+                  title={isJobActive ? "Cannot delete contacts while bulk generation is active" : ""}
+                  className="border border-red-500/30 bg-red-500/10 text-red-300 hover:bg-red-500/20 text-xs px-3 h-8 rounded-md disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5"
+                >
+                  {bulkDelete.isPending
+                    ? "Deleting..."
+                    : `Delete (${selectedLeadIds.size})`}
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button
+                  type="button"
+                  onClick={() => setAddOpen(true)}
+                  className="border border-white/15 bg-surface-900 text-white hover:bg-white/5 text-xs px-3 h-8 rounded-md flex items-center gap-1.5"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Add contact
+                </Button>
+                <CsvUploadButton
+                  onImport={handleBulkImport}
+                  isImporting={bulkCreate.isPending}
+                  categories={categories}
+                  existingLeads={leads}
+                  onAddCategory={() => setCategoryOpen(true)}
+                />
+              </>
+            )}
+          </div>
+        }
+      />
+
+      <div className="w-full space-y-4 px-3 pb-10 pt-4 sm:px-4 lg:px-6">
 
       <SavedSegmentsBar
         activeSegmentId={activeSegmentId}
@@ -818,6 +818,7 @@ export default function Leads() {
         leads={leads}
         onSuccess={() => setSelectedLeadIds(new Set())}
       />
+      </div>
     </div>
   );
 }

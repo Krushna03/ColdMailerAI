@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 import { RootState } from "../context/store";
+import { PageHeader } from "../components/dashboard/PageHeader";
 import Seo from "../components/common/Seo";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
@@ -151,25 +152,18 @@ export default function SenderProfilePage() {
   };
 
   return (
-    <div className="min-w-0 max-w-full space-y-5 font-sans">
+    <div className="min-h-full min-w-0 max-w-full font-sans">
       <Seo title="Sender Profile" path="/dashboard/profile" noIndex />
 
-      <section className="flex flex-col gap-3 border-b border-white/10 pb-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-white sm:text-2xl">
-            Sender Profile
-          </h1>
-          <p className="mt-1 max-w-xl text-sm text-gray-400">
-            Your identity, pitch, proof, and voice reused automatically across every AI email draft.
-          </p>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
+      <PageHeader
+        title="Sender Profile"
+        actions={
           <Button
             type="button"
             size="sm"
             onClick={handleSave}
             disabled={updateProfile.isPending}
-            className="h-9 gap-1.5 rounded-md bg-brand px-4 text-xs font-semibold text-white hover:bg-brand-400 shadow-none"
+            className="h-8 gap-1.5 rounded-md bg-brand px-3.5 text-xs font-semibold text-white hover:bg-brand-400 shadow-none"
           >
             {updateProfile.isPending ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -178,8 +172,10 @@ export default function SenderProfilePage() {
             )}
             Save Profile
           </Button>
-        </div>
-      </section>
+        }
+      />
+
+      <div className="w-full space-y-5 px-3 pb-10 pt-4 sm:px-4 lg:px-6">
 
       {/* Completeness Card */}
       <article className="rounded-lg border border-white/10 bg-surface-900 px-4 py-3 space-y-2">
@@ -608,6 +604,7 @@ export default function SenderProfilePage() {
             />
           </div>
         </article>
+      </div>
       </div>
     </div>
   );

@@ -1,3 +1,4 @@
+import { PageHeader } from "../components/dashboard/PageHeader";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { useBatchJobs, useBatchJobStatus, useDeleteBatchJob } from "../hooks/useLeads";
 import { useToast } from "@/hooks/use-toast";
@@ -223,13 +224,13 @@ export default function BatchHistory() {
     switch (status) {
       case "completed":
         return (
-          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-400">
+          <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold text-gray-400">
             <CheckCircle2 className="h-3.5 w-3.5" /> Completed
           </span>
         );
       case "completed_with_errors":
         return (
-          <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2.5 py-1 text-xs font-semibold text-amber-400">
+          <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold text-amber-400">
             <AlertTriangle className="h-3.5 w-3.5" /> Completed with errors
           </span>
         );
@@ -256,20 +257,12 @@ export default function BatchHistory() {
   };
 
   return (
-    <div className="flex flex-col gap-5 h-auto lg:h-[calc(100vh-6rem)] font-sans">
+    <div className="flex h-full min-h-0 flex-col font-sans">
       <Seo title="Bulk Email History" path="/dashboard/batches" noIndex />
 
-      {/* Page Header */}
-      <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between border-b border-white/10 pb-3.5">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-white sm:text-2xl">
-            Bulk Email History
-          </h1>
-          <p className="mt-0.5 text-xs text-gray-400">
-            Review past bulk email jobs and view the generated email drafts.
-          </p>
-        </div>
-      </div>
+      <PageHeader title="Bulk Email History" />
+
+      <div className="flex w-full flex-1 min-h-0 flex-col gap-5 px-3 pb-6 pt-4 sm:px-4 lg:px-6 lg:overflow-hidden">
 
       {isListLoading ? (
         <div className="flex flex-1 items-center justify-center">
@@ -315,14 +308,11 @@ export default function BatchHistory() {
                     }`}
                   >
                     <div className="min-w-0 flex-1 pr-2">
-                      <div className="flex items-center gap-2 mb-1 flex-wrap">
+                      <div className="flex items-center gap-2 mb-1 -ml-2 flex-wrap">
                         {getStatusBadge(job.status)}
-                        <span className="text-[11px] font-mono text-gray-400">
-                          #{job._id.slice(-6).toUpperCase()}
-                        </span>
                       </div>
                       <p className="text-xs font-semibold text-gray-200 truncate">
-                        {(job as any).purpose || "Generated Outreach"}
+                        {(job as any).purpose?.charAt(0).toUpperCase() + (job as any).purpose?.slice(1) || "Generated Outreach"}
                       </p>
                       <div className="flex items-center gap-2 mt-1.5 text-[11px] text-gray-400 flex-wrap">
                         <span>{dateLabel}</span>
@@ -437,31 +427,31 @@ export default function BatchHistory() {
 
                 {/* Progress Summary Metrics */}
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-                  <div className="rounded-md border border-white/10 bg-surface-950 p-3">
-                    <p className="text-[11px] font-medium text-gray-400 uppercase tracking-wider">Total</p>
-                    <p className="mt-1 text-lg font-semibold text-white font-mono">{selectedJob.totalLeads}</p>
+                  <div className="rounded-md border border-border bg-card p-3">
+                    <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Total</p>
+                    <p className="mt-1 text-lg font-semibold text-foreground font-mono tabular-nums">{selectedJob.totalLeads}</p>
                   </div>
-                  <div className="rounded-md border border-emerald-500/20 bg-emerald-500/5 p-3">
-                    <p className="text-[11px] font-medium text-emerald-400 uppercase tracking-wider">Drafts Ready</p>
-                    <p className="mt-1 text-lg font-semibold text-emerald-400 font-mono">
+                  <div className="rounded-md border border-border bg-card p-3">
+                    <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Drafts Ready</p>
+                    <p className="mt-1 text-lg font-semibold text-foreground font-mono tabular-nums">
                       {selectedJob.successCount ?? selectedJob.successfulCount ?? 0}
                     </p>
                   </div>
-                  <div className="rounded-md border border-brand/20 bg-brand/5 p-3">
-                    <p className="text-[11px] font-medium text-brand-300 uppercase tracking-wider">Queued</p>
-                    <p className="mt-1 text-lg font-semibold text-brand-300 font-mono">
+                  <div className="rounded-md border border-border bg-card p-3">
+                    <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Queued</p>
+                    <p className="mt-1 text-lg font-semibold text-foreground font-mono tabular-nums">
                       {selectedJob.sendQueuedCount ?? 0}
                     </p>
                   </div>
-                  <div className="rounded-md border border-emerald-500/20 bg-emerald-500/5 p-3">
-                    <p className="text-[11px] font-medium text-emerald-400 uppercase tracking-wider">Sent</p>
-                    <p className="mt-1 text-lg font-semibold text-emerald-400 font-mono">
+                  <div className="rounded-md border border-border bg-card p-3">
+                    <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Sent</p>
+                    <p className="mt-1 text-lg font-semibold text-foreground font-mono tabular-nums">
                       {selectedJob.sentCount ?? 0}
                     </p>
                   </div>
-                  <div className="rounded-md border border-red-500/20 bg-red-500/5 p-3">
-                    <p className="text-[11px] font-medium text-red-400 uppercase tracking-wider">Failed</p>
-                    <p className="mt-1 text-lg font-semibold text-red-400 font-mono">
+                  <div className="rounded-md border border-border bg-card p-3">
+                    <p className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">Failed</p>
+                    <p className="mt-1 text-lg font-semibold text-foreground font-mono tabular-nums">
                       {(selectedJob.failureCount ?? selectedJob.failedCount ?? 0) + (selectedJob.sendFailedCount ?? 0)}
                     </p>
                   </div>
@@ -675,6 +665,7 @@ export default function BatchHistory() {
           }
         }}
       />
+      </div>
     </div>
   );
 }

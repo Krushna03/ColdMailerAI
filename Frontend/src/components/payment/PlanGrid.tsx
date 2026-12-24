@@ -89,7 +89,7 @@ const PlanGrid: React.FC<PlanGridProps> = ({ plans, plansLoading, user, onSelect
                     <Badge className="bg-white/10 text-white border-white/20 text-xs px-2.5 py-0.5">Current</Badge>
                   )}
                 </h3>
-                <div className="text-2xl sm:text-3xl font-semibold text-white tracking-tight font-mono">
+                <div className="text-2xl sm:text-3xl font-medium text-white tracking-tight font-mono">
                   {isCustomPlan
                     ? "Custom"
                     : formatPlanAmount(plan.amount, plan.currency || "USD")}

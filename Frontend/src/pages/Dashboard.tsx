@@ -1,7 +1,32 @@
-import { ArrowRight, CreditCard, Mail, Infinity as InfinityIcon, Users } from "lucide-react";
-import { NavLink } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
 import { useSelector } from "react-redux";
+import {
+  ArrowRight,
+  ChevronDown,
+  CreditCard,
+  Mail,
+  MoreHorizontal,
+  Plus,
+  Users,
+  Workflow,
+  Upload,
+  Sparkles,
+  FileText,
+  TrendingUp,
+} from "lucide-react";
 import Seo from "../components/common/Seo";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "../components/ui/dropdown-menu";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "../components/ui/tooltip";
 import { useLeads } from "../hooks/useLeads";
 import { useEmailHistory } from "../hooks/useEmail";
 import { usePlanUsage } from "../hooks/usePlanUsage";
@@ -9,30 +34,16 @@ import { getUserData } from "../utils";
 import { getLeadCompanyName, getLeadJobTitle } from "../components/leads/leadUtils";
 import { computeSenderProfileCompleteness } from "../types/user";
 
-const quickActions = [
-  {
-    title: "Contacts",
-    description: "Import spreadsheets and organize your outreach contacts.",
-    to: "/dashboard/leads",
-  },
-  {
-    title: "Campaigns",
-    description: "Schedule multi-step emails that pause when someone replies.",
-    to: "/dashboard/sequences",
-  },
-  {
-    title: "Email Accounts",
-    description: "Connect your Gmail, Outlook, or custom mailboxes for sending.",
-    to: "/dashboard/mailboxes",
-  },
-  {
-    title: "Plans & Billing",
-    description: "Review your email sending limits, usage history, and tier upgrades.",
-    to: "/dashboard/settings?tab=billing",
-  },
-];
+function getInitials(name?: string): string {
+  if (!name) return "?";
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
 
 export default function Dashboard() {
+  const navigate = useNavigate();
   const storedUser = getUserData();
   const reduxUser = useSelector((state: any) => state.auth.userData);
   const user = reduxUser || storedUser;
@@ -47,208 +58,464 @@ export default function Dashboard() {
   const { planUsage, usageLoading } = usePlanUsage();
 
   const firstLeadPage = leadsData?.pages?.[0];
+  const totalContacts = firstLeadPage?.total ?? 0;
   const recentLeads = firstLeadPage?.leads?.slice(0, 5) ?? [];
   const recentEmails = emailData?.pages?.[0]?.emails?.slice(0, 5) ?? [];
+
   const monthly = planUsage?.usage?.monthlyEmailGenerations;
   const limit = monthly?.limit;
   const used = monthly?.used ?? 0;
-  const remaining = typeof limit === "number" ? Math.max(limit - used, 0) : "Unlimited";
+  const remaining = typeof limit === "number" ? Math.max(limit - used, 0) : null;
+  const usagePercent =
+    typeof limit === "number" && limit > 0
+      ? Math.min(100, Math.round((used / limit) * 100))
+      : 0;
+
   const resetDate = monthly?.windowEnd ? new Date(monthly.windowEnd) : null;
   const resetLabel = resetDate
-    ? `Resets on ${resetDate.toLocaleDateString(undefined, {
-        month: "short",
-        day: "numeric",
-      })}`
+    ? resetDate.toLocaleDateString(undefined, { month: "short", day: "numeric" })
     : null;
 
-  const summaryCards = [
-    {
-      label: "Total contacts",
-      value: leadsLoading ? null : firstLeadPage?.total ?? 0,
-      detail: "Saved in your list",
-      icon: Users,
-    },
-    {
-      label: "Generated this month",
-      value: usageLoading ? null : used,
-      detail: resetLabel || "Monthly email drafts created",
-      icon: Mail,
-    },
-    {
-      label: "Remaining quota",
-      value: usageLoading ? null : remaining,
-      detail:
-        typeof limit === "number"
-          ? `of ${limit} monthly${resetLabel ? ` · ${resetLabel}` : ""}`
-          : resetLabel || "No monthly limit",
-      icon: InfinityIcon,
-    },
-    {
-      label: "Current plan",
-      value: user?.planName || "Free",
-      detail: user?.isPaidUser ? "Paid tier active" : "Free starter tier",
-      icon: CreditCard,
-    },
-  ];
+  const completeness = computeSenderProfileCompleteness(user?.senderProfile);
+
+  const planDisplayName = (() => {
+    const name = (user?.planName || "Free").trim();
+    return /plan$/i.test(name) ? name : `${name} plan`;
+  })();
+
+  const todayLabel = new Date().toLocaleDateString(undefined, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
 
   return (
-    <div className="min-w-0 max-w-full space-y-5 font-sans">
+    <div className="min-h-full bg-background font-sans text-foreground">
       <Seo title="Dashboard" path="/dashboard" noIndex />
 
-      <section className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-white/10 pb-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-white sm:text-2xl">
-            Outreach Dashboard
+      {/* Sticky h-[50px] sub-header */}
+      <div className="sticky top-0 z-20 flex h-[50px] items-center justify-between gap-3 border-b border-border bg-card px-3 sm:px-4 lg:px-5">
+        <div className="flex min-w-0 items-center gap-3">
+          <h1 className="text-[15px] font-semibold tracking-tight text-foreground sm:text-base">
+            Home
           </h1>
-          <p className="mt-1 max-w-xl text-sm text-gray-400">
-            Monitor your contacts, email sending limits, and outreach campaigns.
-          </p>
+          <span className="hidden h-3.5 w-px bg-border sm:inline-block" />
+          <span className="hidden font-mono text-xs text-muted-foreground tabular-nums sm:inline-block">
+            {todayLabel}
+          </span>
         </div>
-        <NavLink
-          to="/generate-email"
-          className="inline-flex h-9 items-center justify-center gap-2 rounded-md bg-brand px-4 text-sm font-semibold text-white transition hover:bg-brand-400 shadow-none"
-        >
-          Generate Email
-        </NavLink>
-      </section>
 
-      {(() => {
-        const completeness = computeSenderProfileCompleteness(user?.senderProfile);
-        if (!user || completeness.percent >= 80) return null;
-        return (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 rounded-lg border border-brand/25 bg-brand/5 px-4 py-2.5">
-            <div className="min-w-0 flex items-center gap-3">
-              <span className="font-mono text-xs font-semibold text-brand-300 tabular-nums shrink-0">
-                {completeness.percent}%
-              </span>
-              <p className="text-xs text-gray-300 truncate">
-                Sender profile incomplete. Add your pitch &amp; proof point for sharper AI emails with zero placeholders.
-              </p>
+        <div className="flex shrink-0 items-center gap-2">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-card px-3 text-xs font-medium text-foreground transition-colors hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+              >
+                Quick actions
+                <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align="end"
+              className="w-52 rounded-lg border border-border bg-popover p-1.5 text-popover-foreground shadow-elev-2"
+            >
+              <DropdownMenuItem
+                onClick={() => navigate("/dashboard/leads")}
+                className="cursor-pointer rounded-md px-2.5 py-2 text-xs font-medium focus:bg-accent"
+              >
+                <Upload className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} />
+                Import contacts (CSV)
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => navigate("/dashboard/sequences")}
+                className="cursor-pointer rounded-md px-2.5 py-2 text-xs font-medium focus:bg-accent"
+              >
+                <Workflow className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} />
+                Create campaign
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => navigate("/dashboard/mailboxes")}
+                className="cursor-pointer rounded-md px-2.5 py-2 text-xs font-medium focus:bg-accent"
+              >
+                <Mail className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} />
+                Connect email account
+              </DropdownMenuItem>
+              <DropdownMenuSeparator className="my-1 bg-border" />
+              <DropdownMenuItem
+                onClick={() => navigate("/dashboard/settings?tab=billing")}
+                className="cursor-pointer rounded-md px-2.5 py-2 text-xs font-medium focus:bg-accent"
+              >
+                <CreditCard className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} />
+                Manage plan & billing
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          <NavLink
+            to="/generate-email"
+            className="inline-flex h-8 items-center gap-1.5 rounded-md bg-brand px-3.5 text-xs font-semibold text-white transition-colors hover:bg-brand-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+          >
+            <Plus className="h-3.5 w-3.5" strokeWidth={2} />
+            Generate Email
+          </NavLink>
+        </div>
+      </div>
+
+      {/* Main dashboard canvas */}
+      <div className="w-full space-y-5 px-3 pb-12 pt-5 sm:px-4 lg:px-5">
+        {/* Two-column enterprise widget row */}
+        <section className="grid gap-5 lg:grid-cols-2">
+          {/* Audience & Usage Widget */}
+          <article className="flex flex-col rounded-xl border border-border bg-card p-5 shadow-elev-1">
+            <div className="mb-4 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <h2 className="text-[15px] font-semibold tracking-tight text-foreground">
+                  Audience & Usage
+                </h2>
+              </div>
+              <NavLink
+                to="/dashboard/leads"
+                className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-accent"
+              >
+                Manage contacts
+                <ArrowRight className="h-3 w-3 text-muted-foreground" strokeWidth={1.75} />
+              </NavLink>
             </div>
-            <NavLink
-              to="/dashboard/profile"
-              className="text-xs font-semibold text-brand-300 hover:text-white whitespace-nowrap shrink-0"
-            >
-              Complete Profile →
-            </NavLink>
-          </div>
-        );
-      })()}
 
-      <section className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
-        {summaryCards.map((card) => {
-          const SummaryIcon = card.icon;
-          return (
-            <article
-              key={card.label}
-              className="rounded-lg border border-white/10 bg-surface-900 px-4 py-2"
-            >
-              <div className="flex items-center justify-between">
-                <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">{card.label}</p>
-                <span className="rounded-md bg-white/5 p-1.5 text-gray-300 border border-white/5">
-                  <SummaryIcon className="h-3.5 w-3.5" />
+            <div className="grid grid-cols-2 gap-3">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <div className="cursor-default rounded-lg border border-transparent bg-muted/70 px-4 py-3.5 transition-colors hover:border-border">
+                    <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                      Total contacts
+                    </p>
+                    {leadsLoading ? (
+                      <div className="mt-2 h-7 w-14 animate-pulse rounded bg-border" />
+                    ) : (
+                      <div className="mt-1.5 flex items-baseline gap-2">
+                        <span className="font-mono text-2xl font-semibold leading-none tracking-tight text-foreground tabular-nums">
+                          {totalContacts}
+                        </span>
+                        {totalContacts > 0 && (
+                          <TrendingUp
+                            className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400"
+                            strokeWidth={2}
+                          />
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </TooltipTrigger>
+                <TooltipContent side="bottom" className="max-w-[220px] text-xs">
+                  Active contacts saved across all your outreach lists.
+                </TooltipContent>
+              </Tooltip>
+
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <div className="cursor-default rounded-lg border border-border/80 bg-card px-4 py-3.5">
+                    <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                      Generated this month
+                    </p>
+                    {usageLoading ? (
+                      <div className="mt-2 h-7 w-14 animate-pulse rounded bg-border" />
+                    ) : (
+                      <div className="mt-1.5 flex items-baseline gap-2">
+                        <span className="font-mono text-2xl font-semibold leading-none tracking-tight text-foreground tabular-nums">
+                          {used}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </TooltipTrigger>
+                <TooltipContent side="bottom" className="max-w-[220px] text-xs">
+                  AI-personalized emails generated during your current billing cycle.
+                </TooltipContent>
+              </Tooltip>
+            </div>
+
+            <div className="my-4 border-t border-border/70" />
+
+            <div className="mt-auto space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-medium text-foreground">Monthly generation quota</span>
+                <span className="font-mono text-muted-foreground tabular-nums">
+                  {usageLoading
+                    ? "—"
+                    : typeof limit === "number"
+                    ? `${used} / ${limit} used`
+                    : "Unlimited"}
                 </span>
               </div>
-              {card.value === null ? (
-                <div className="mt-1.5 h-6 w-20 animate-pulse rounded bg-white/10" aria-label="Loading metric" />
-              ) : (
-                <p className="mt-1 text-base sm:text-lg font-semibold text-white tracking-tight font-mono tabular-nums">{card.value}</p>
+              {typeof limit === "number" && (
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                  <div
+                    className="h-full rounded-full bg-brand transition-all duration-300"
+                    style={{ width: `${usagePercent}%` }}
+                  />
+                </div>
               )}
-              <p className="mt-0.5 text-xs text-gray-400">{card.detail}</p>
-            </article>
-          );
-        })}
-      </section>
-
-      <section>
-        <h2 className="mb-3 text-xs font-semibold text-gray-400 uppercase tracking-wider">Quick actions</h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {quickActions.map((action) => {
-            return (
-              <NavLink
-                key={action.to}
-                to={action.to}
-                className="group rounded-lg border border-white/10 bg-surface-900 p-4 transition hover:border-white/20 hover:bg-white/5"
-              >
-                <p className="mt-1 text-[15px] font-semibold text-white">{action.title}</p>
-                <p className="mt-1 text-xs sm:text-[13px] leading-relaxed text-gray-400">{action.description}</p>
-                <span className="mt-3 inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-brand-300 group-hover:text-white">
-                  Open <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
+              <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                <span>
+                  {remaining === null
+                    ? "No monthly cap on your plan"
+                    : `${remaining} remaining`}
                 </span>
-              </NavLink>
-            );
-          })}
-        </div>
-      </section>
+                {resetLabel && <span>Resets {resetLabel}</span>}
+              </div>
+            </div>
+          </article>
 
-      <section className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-2">
-        <article className="min-w-0 overflow-hidden rounded-lg border border-white/10 bg-surface-900">
-          <div className="flex items-center justify-between border-b border-white/10 px-5 py-3.5 bg-surface-950">
-            <h2 className="text-sm sm:text-[15px] font-semibold text-white">Recent Contacts</h2>
-            <NavLink to="/dashboard/leads" className="text-xs sm:text-sm font-medium text-brand-300 hover:text-white">
-              View all
-            </NavLink>
-          </div>
-          <div className="divide-y divide-white/5">
-            {leadsLoading ? (
-              <p className="p-4 text-xs sm:text-sm text-gray-400">Loading contacts...</p>
-            ) : leadsError ? (
-              <p className="p-4 text-xs sm:text-sm text-red-400">Could not load contacts.</p>
-            ) : recentLeads.length ? (
-              recentLeads.map((lead: any) => (
+          {/* Outreach Setup Widget */}
+          <article className="flex flex-col rounded-xl border border-border bg-card p-5 shadow-elev-1">
+            <div className="mb-4 flex items-center justify-between gap-2">
+              <h2 className="text-[15px] font-semibold tracking-tight text-foreground">
+                Outreach Setup
+              </h2>
+              <div className="flex items-center gap-1">
                 <NavLink
-                  key={lead._id}
-                  to={`/dashboard/leads/${lead._id}`}
-                  className="group flex min-w-0 items-center justify-between gap-4 px-5 py-3 hover:bg-white/5 transition-colors"
+                  to="/dashboard/settings?tab=billing"
+                  className="inline-flex h-7 items-center gap-1 rounded-md border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-accent"
                 >
-                  <div className="min-w-0">
-                    <p className="truncate text-xs sm:text-sm font-medium text-white group-hover:text-brand-300 transition-colors">{lead.name}</p>
-                    <p className="truncate text-xs text-gray-400">
-                      {[getLeadJobTitle(lead), getLeadCompanyName(lead.company)].filter(Boolean).join(" at ") || "No company listed"}
-                    </p>
-                  </div>
-                  <span className="min-w-0 truncate text-xs sm:text-[13px] text-gray-400 font-mono">
-                    {lead.email || "—"}
-                  </span>
+                  {planDisplayName}
+                  <ArrowRight className="h-3 w-3 text-muted-foreground" strokeWidth={1.75} />
                 </NavLink>
-              ))
-            ) : (
-              <p className="p-4 text-xs sm:text-sm text-gray-400">No contacts found yet. Add or import your first contact.</p>
-            )}
-          </div>
-        </article>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button
+                      type="button"
+                      aria-label="Outreach setup options"
+                      className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                    >
+                      <MoreHorizontal className="h-4 w-4" strokeWidth={1.75} />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent
+                    align="end"
+                    className="w-44 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-elev-2"
+                  >
+                    <DropdownMenuItem
+                      onClick={() => navigate("/dashboard/profile")}
+                      className="cursor-pointer rounded-md text-xs focus:bg-accent"
+                    >
+                      Edit sender profile
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={() => navigate("/dashboard/settings")}
+                      className="cursor-pointer rounded-md text-xs focus:bg-accent"
+                    >
+                      Workspace settings
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            </div>
 
-        <article className="min-w-0 overflow-hidden rounded-lg border border-white/10 bg-surface-900">
-          <div className="flex items-center justify-between border-b border-white/10 px-5 py-3.5 bg-surface-950">
-            <h2 className="text-sm sm:text-[15px] font-semibold text-white">Recent Generated Emails</h2>
-            <NavLink to="/generate-email" className="text-xs sm:text-sm font-medium text-brand-300 hover:text-white">
-              Generate new
-            </NavLink>
-          </div>
-          <div className="divide-y divide-white/5">
-            {emailsLoading ? (
-              <p className="p-4 text-xs sm:text-sm text-gray-400">Loading emails...</p>
-            ) : emailsError ? (
-              <p className="p-4 text-xs sm:text-sm text-red-400">Could not load email history.</p>
-            ) : recentEmails.length ? (
-              recentEmails.map((email: any) => (
-                <NavLink
-                  key={email._id}
-                  to={`/email/history/${email._id}`}
-                  className="flex min-w-0 items-center gap-4 px-5 py-3 transition hover:bg-white/5"
-                >
-                  <p className="min-w-0 flex-1 truncate text-xs sm:text-[13px] text-gray-200">
-                    {email.prompt}
+            <div className="grid flex-1 gap-3 sm:grid-cols-2">
+              <NavLink
+                to="/dashboard/mailboxes"
+                className="group flex items-center gap-3 rounded-lg border border-border bg-card p-3.5 transition-all hover:border-neutral-300 hover:bg-accent/50"
+              >
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border bg-muted/60 text-muted-foreground transition-colors group-hover:border-brand/30 group-hover:text-brand">
+                  <Mail className="h-4 w-4" strokeWidth={1.75} />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[13px] font-semibold text-foreground">Email Accounts</p>
+                  <p className="truncate text-[11px] text-muted-foreground">
+                    Gmail, Outlook, SMTP
                   </p>
-                  <ArrowRight className="h-4 w-4 shrink-0 text-gray-500" />
-                </NavLink>
-              ))
-            ) : (
-              <p className="p-4 text-xs sm:text-sm text-gray-400">No AI emails generated yet.</p>
-            )}
-          </div>
-        </article>
-      </section>
+                </div>
+              </NavLink>
+
+              <NavLink
+                to="/dashboard/sequences"
+                className="group flex items-center gap-3 rounded-lg border border-border bg-card p-3.5 transition-all hover:border-neutral-300 hover:bg-accent/50"
+              >
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border bg-muted/60 text-muted-foreground transition-colors group-hover:border-brand/30 group-hover:text-brand">
+                  <Workflow className="h-4 w-4" strokeWidth={1.75} />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[13px] font-semibold text-foreground">Campaigns</p>
+                  <p className="truncate text-[11px] text-muted-foreground">
+                    Multi-step sequences
+                  </p>
+                </div>
+              </NavLink>
+            </div>
+
+            <div className="mt-4 flex items-center justify-between border-t border-border/70 pt-3.5 text-xs">
+              <div className="flex items-center gap-2 text-muted-foreground">
+                <Users className="h-3.5 w-3.5" strokeWidth={1.75} />
+                <span>Sender profile completeness</span>
+              </div>
+              <NavLink
+                to="/dashboard/profile"
+                className="inline-flex items-center gap-2 font-mono font-semibold text-foreground transition-colors hover:text-brand tabular-nums"
+              >
+                <span className="hidden h-1.5 w-16 overflow-hidden rounded-full bg-muted sm:inline-block">
+                  <span
+                    className="block h-full rounded-full bg-brand"
+                    style={{ width: `${completeness.percent}%` }}
+                  />
+                </span>
+                {completeness.percent}%
+              </NavLink>
+            </div>
+          </article>
+        </section>
+
+        {/* Recent Activity Split Panels */}
+        <section className="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-2">
+          {/* Recent Contacts */}
+          <article className="min-w-0 overflow-hidden rounded-xl border border-border bg-card shadow-elev-1">
+            <div className="flex items-center justify-between border-b border-border/70 px-5 py-3.5">
+              <h2 className="text-[14px] font-semibold tracking-tight text-foreground">
+                Recent Contacts
+              </h2>
+              <NavLink
+                to="/dashboard/leads"
+                className="inline-flex items-center gap-1 text-xs font-medium text-brand transition-colors hover:text-brand-400"
+              >
+                View all
+                <ArrowRight className="h-3 w-3" strokeWidth={1.75} />
+              </NavLink>
+            </div>
+
+            <div className="divide-y divide-border/60">
+              {leadsLoading ? (
+                <div className="space-y-3 p-5">
+                  {[1, 2, 3].map((i) => (
+                    <div key={i} className="flex items-center gap-3 animate-pulse">
+                      <div className="h-8 w-8 shrink-0 rounded-full bg-muted" />
+                      <div className="flex-1 space-y-1.5">
+                        <div className="h-3.5 w-32 rounded bg-muted" />
+                        <div className="h-3 w-48 rounded bg-muted/70" />
+                      </div>
+                      <div className="h-3 w-28 rounded bg-muted/70" />
+                    </div>
+                  ))}
+                </div>
+              ) : leadsError ? (
+                <p className="p-5 text-xs text-destructive">Could not load contacts.</p>
+              ) : recentLeads.length ? (
+                recentLeads.map((lead: any) => (
+                  <NavLink
+                    key={lead._id}
+                    to={`/dashboard/leads/${lead._id}`}
+                    className="group flex min-w-0 items-center justify-between gap-3 px-5 py-3 transition-colors hover:bg-accent/50"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border/80 bg-muted/70 font-mono text-[11px] font-semibold text-foreground/80">
+                        {getInitials(lead.name)}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate text-[13px] font-medium text-foreground transition-colors group-hover:text-brand">
+                          {lead.name}
+                        </p>
+                        <p className="truncate text-[11px] text-muted-foreground">
+                          {[getLeadJobTitle(lead), getLeadCompanyName(lead.company)]
+                            .filter(Boolean)
+                            .join(" at ") || "No company listed"}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="max-w-[180px] truncate font-mono text-[11px] text-muted-foreground">
+                      {lead.email || "—"}
+                    </span>
+                  </NavLink>
+                ))
+              ) : (
+                <div className="px-5 py-10 text-center">
+                  <div className="mx-auto mb-2.5 flex h-9 w-9 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                    <Users className="h-4 w-4" strokeWidth={1.75} />
+                  </div>
+                  <p className="text-[13px] font-medium text-foreground">No contacts yet</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Import a CSV or add contacts to launch your first campaign.
+                  </p>
+                  <NavLink
+                    to="/dashboard/leads"
+                    className="mt-3.5 inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-card px-3 text-xs font-medium text-foreground transition-colors hover:bg-accent"
+                  >
+                    Add contacts
+                  </NavLink>
+                </div>
+              )}
+            </div>
+          </article>
+
+          {/* Recent Generated Emails */}
+          <article className="min-w-0 overflow-hidden rounded-xl border border-border bg-card shadow-elev-1">
+            <div className="flex items-center justify-between border-b border-border/70 px-5 py-3.5">
+              <h2 className="text-[14px] font-semibold tracking-tight text-foreground">
+                Recent Generated Emails
+              </h2>
+              <NavLink
+                to="/generate-email"
+                className="inline-flex items-center gap-1 text-xs font-medium text-brand transition-colors hover:text-brand-400"
+              >
+                Generate new
+                <ArrowRight className="h-3 w-3" strokeWidth={1.75} />
+              </NavLink>
+            </div>
+
+            <div className="divide-y divide-border/60">
+              {emailsLoading ? (
+                <div className="space-y-3 p-5">
+                  {[1, 2, 3].map((i) => (
+                    <div key={i} className="flex items-center gap-3 animate-pulse">
+                      <div className="h-8 w-8 shrink-0 rounded-md bg-muted" />
+                      <div className="h-3.5 flex-1 rounded bg-muted" />
+                    </div>
+                  ))}
+                </div>
+              ) : emailsError ? (
+                <p className="p-5 text-xs text-destructive">
+                  Could not load email history.
+                </p>
+              ) : recentEmails.length ? (
+                recentEmails.map((email: any) => (
+                  <NavLink
+                    key={email._id}
+                    to={`/email/history/${email._id}`}
+                    className="group flex min-w-0 items-center gap-3 px-5 py-3 transition-colors hover:bg-accent/50"
+                  >
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border/80 bg-muted/60 text-muted-foreground transition-colors group-hover:border-brand/30 group-hover:text-brand">
+                      <FileText className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    </span>
+                    <p className="min-w-0 flex-1 truncate text-[13px] text-foreground transition-colors group-hover:text-brand">
+                      {email.prompt}
+                    </p>
+                    <ArrowRight
+                      className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70 transition-transform group-hover:translate-x-0.5 group-hover:text-foreground"
+                      strokeWidth={1.75}
+                    />
+                  </NavLink>
+                ))
+              ) : (
+                <div className="px-5 py-10 text-center">
+                  <div className="mx-auto mb-2.5 flex h-9 w-9 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                    <Sparkles className="h-4 w-4" strokeWidth={1.75} />
+                  </div>
+                  <p className="text-[13px] font-medium text-foreground">
+                    No generated emails yet
+                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Write a prompt and generate your first personalized cold email.
+                  </p>
+                  <NavLink
+                    to="/generate-email"
+                    className="mt-3.5 inline-flex h-8 items-center gap-1.5 rounded-md bg-brand px-3 text-xs font-semibold text-white transition-colors hover:bg-brand-400"
+                  >
+                    Generate email
+                  </NavLink>
+                </div>
+              )}
+            </div>
+          </article>
+        </section>
+      </div>
     </div>
   );
 }

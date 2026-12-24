@@ -383,30 +383,32 @@ export default function SequenceDetail() {
   };
 
   return (
-    <div className="space-y-6 text-white pb-12 -mt-4">
+    <div className="min-h-full text-white pb-12">
       <Seo
         title={`${sequence.name} — Campaign | ColdMailerAI`}
         description="Configure campaign steps, rules, and contacts."
       />
 
-      {/* Sticky Top Header & Tabs Wrapper */}
-      <div className="sticky top-14 z-30 -mx-4 px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-6 bg-surface-950/95 backdrop-blur-md border-b border-white/10 pt-2 pb-0">
+      {/* Sticky Top Header & Tabs Wrapper — aligned flush with top of <main> */}
+      <div className="sticky top-0 z-20 w-full bg-card/95 backdrop-blur-md border-b border-border px-3 sm:px-4 lg:px-6">
         {/* Top Navigation & Status Bar */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 mt-1">
-          <div className="flex items-center gap-2 ml-1.5 min-w-0">
+        <div className="flex min-h-[50px] flex-col sm:flex-row sm:items-center justify-between gap-2 py-2 sm:py-0">
+          <div className="flex items-center gap-2.5 min-w-0">
             <Link
               to="/dashboard/sequences"
-              className="inline-flex items-center gap-2 text-sm text-gray-200 transition hover:text-white"
+              aria-label="Back to Campaigns"
+              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border bg-card text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
             >
-              <ArrowLeft className="h-4 w-4" />
+              <ArrowLeft className="h-3.5 w-3.5" />
             </Link>
+            <span className="h-4 w-px bg-border shrink-0" />
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-lg sm:text-xl font-semibold text-white tracking-tight truncate">
+                <h1 className="text-base sm:text-lg font-semibold text-white tracking-tight truncate">
                   {sequence.name}
                 </h1>
                 <span
-                  className={`inline-flex items-center gap-1.5 rounded-full mt-1 px-2.5 py-1 text-[10px] font-medium ring-1 ring-inset font-sans ${isActive
+                  className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-medium ring-1 ring-inset font-sans ${isActive
                     ? "bg-emerald-500/15 text-emerald-300 ring-emerald-500/30"
                     : "bg-amber-500/15 text-amber-300 ring-amber-500/30"
                     }`}
@@ -527,7 +529,7 @@ export default function SequenceDetail() {
       </div>
 
       {/* Tab Panels: Middle Content Area */}
-      <div className="">
+      <div className="w-full px-3 pb-10 pt-4 sm:px-4 lg:px-6">
         {/* TAB 1: WORKFLOW PIPELINE BUILDER */}
         {activeTab === "steps" && (
         <div className="space-y-6">

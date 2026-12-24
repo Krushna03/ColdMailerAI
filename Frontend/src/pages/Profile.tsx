@@ -1,3 +1,4 @@
+import { PageHeader } from "../components/dashboard/PageHeader";
 import React, { useState, useEffect, useMemo } from "react";
 import { NavLink, useSearchParams } from "react-router-dom";
 import { useSelector, useDispatch } from "react-redux";
@@ -85,8 +86,15 @@ export default function Profile() {
   useCurrentUser();
 
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialTab = (searchParams.get("tab") as SettingsTab) || "profile";
-  const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
+  const validTabs: SettingsTab[] = ["profile", "preferences", "security", "billing"];
+  const rawTab = searchParams.get("tab") as SettingsTab | null;
+  const resolvedTab: SettingsTab =
+    rawTab && validTabs.includes(rawTab) ? rawTab : "profile";
+  const [activeTab, setActiveTab] = useState<SettingsTab>(resolvedTab);
+
+  useEffect(() => {
+    setActiveTab(resolvedTab);
+  }, [resolvedTab]);
 
   const storedUser = getUserData() as User | null;
   const isAuthenticated = useSelector((state: any) => Boolean(state.auth.status));
@@ -248,51 +256,48 @@ export default function Profile() {
   const effectivePaymentInfo = user?.paymentInfo || paymentHistory?.paymentInfo;
 
   return (
-    <div className="min-w-0 max-w-full space-y-4 font-sans">
-      <Seo title="Profile & Settings" path="/dashboard/profile" noIndex />
+    <div className="min-h-full min-w-0 max-w-full font-sans">
+      <Seo title="Profile & Settings" path="/dashboard/settings" noIndex />
 
-      {/* 1. Header Section */}
-      <section className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-white/10 pb-2">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-white sm:text-[24px]">
-            Account & Settings
-          </h1>
-          <p className="mt-1 max-w-xl text-[13px] text-gray-400">
-            Manage your personal profile, outreach preferences, security and plan subscription.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handleLogout}
-            className="h-8 px-2 text-xs sm:text-[12px] font-medium rounded-md border border-red-500/30 bg-red-500/10 text-red-300 hover:bg-red-500/20 transition-colors shadow-none"
-          >
-            <LogOut className="h-3 w-3" />
-            Sign Out
-          </Button>
+      <PageHeader
+        title="Account & Settings"
+        actions={
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleLogout}
+              className="h-8 px-2.5 text-xs font-medium rounded-md border border-border bg-card text-foreground hover:bg-accent hover:text-foreground transition-colors shadow-none gap-1.5"
+            >
+              <LogOut className="h-3 w-3 text-muted-foreground" />
+              Sign Out
+            </Button>
 
-          <NavLink
-            to="/dashboard/pricing"
-            className="inline-flex h-8 items-center justify-center gap-2 rounded-md bg-brand px-3 text-[13px] font-semibold text-white transition hover:bg-brand-400 shadow-none"
-          >
-            <CreditCard className="h-4 w-4" />
-            Manage Plan
-          </NavLink>
-        </div>
-      </section>
+            <Button
+              type="button"
+              onClick={openUpgradeModal}
+              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md bg-brand px-3 text-xs font-semibold text-white transition hover:bg-brand-400 shadow-none"
+            >
+              <CreditCard className="h-3.5 w-3.5" />
+              Manage Plan
+            </Button>
+          </div>
+        }
+      />
+
+      <div className="w-full space-y-5 px-3 pb-10 pt-4 sm:px-4 lg:px-6">
 
       {/* 2. Settings & Profile Tabs Bar */}
-      <div className="flex border-b border-white/10 gap-2 sm:gap-6 overflow-x-auto custom-scroll">
+      <div className="flex border-b border-border gap-5 overflow-x-auto custom-scroll">
         <button
           type="button"
           onClick={() => handleTabChange("profile")}
-          className={`flex items-center gap-1 pb-2 text-[13px] font-medium transition-colors relative whitespace-nowrap ${activeTab === "profile"
-            ? "text-white font-semibold"
-            : "text-gray-400 hover:text-gray-200"
+          className={`flex items-center gap-1.5 pb-2.5 text-[13px] font-medium transition-colors relative whitespace-nowrap ${activeTab === "profile"
+            ? "text-foreground font-semibold"
+            : "text-muted-foreground hover:text-foreground"
             }`}
         >
-          <UserRound className="h-3.5 w-3.5" />
+          <UserRound className="h-3.5 w-3.5" strokeWidth={1.75} />
           Profile
           {activeTab === "profile" && (
             <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-brand" />
@@ -302,12 +307,12 @@ export default function Profile() {
         <button
           type="button"
           onClick={() => handleTabChange("preferences")}
-          className={`flex items-center gap-1.5 pb-2 text-[13px] font-medium transition-colors relative whitespace-nowrap ${activeTab === "preferences"
-            ? "text-white font-semibold"
-            : "text-gray-400 hover:text-gray-200"
+          className={`flex items-center gap-1.5 pb-2.5 text-[13px] font-medium transition-colors relative whitespace-nowrap ${activeTab === "preferences"
+            ? "text-foreground font-semibold"
+            : "text-muted-foreground hover:text-foreground"
             }`}
         >
-          <Sliders className="h-3.5 w-3.5" />
+          <Sliders className="h-3.5 w-3.5" strokeWidth={1.75} />
           Writing Preferences
           {activeTab === "preferences" && (
             <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-brand" />
@@ -317,12 +322,12 @@ export default function Profile() {
         <button
           type="button"
           onClick={() => handleTabChange("security")}
-          className={`flex items-center gap-1 pb-2 text-[13px] font-medium transition-colors relative whitespace-nowrap ${activeTab === "security"
-            ? "text-white font-semibold"
-            : "text-gray-400 hover:text-gray-200"
+          className={`flex items-center gap-1.5 pb-2.5 text-[13px] font-medium transition-colors relative whitespace-nowrap ${activeTab === "security"
+            ? "text-foreground font-semibold"
+            : "text-muted-foreground hover:text-foreground"
             }`}
         >
-          <Shield className="h-3.5 w-3.5" />
+          <Shield className="h-3.5 w-3.5" strokeWidth={1.75} />
           Security
           {activeTab === "security" && (
             <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-brand" />
@@ -332,12 +337,12 @@ export default function Profile() {
         <button
           type="button"
           onClick={() => handleTabChange("billing")}
-          className={`flex items-center gap-1.5 pb-2 text-[13px] font-medium transition-colors relative whitespace-nowrap ${activeTab === "billing"
-            ? "text-white font-semibold"
-            : "text-gray-400 hover:text-gray-200"
+          className={`flex items-center gap-1.5 pb-2.5 text-[13px] font-medium transition-colors relative whitespace-nowrap ${activeTab === "billing"
+            ? "text-foreground font-semibold"
+            : "text-muted-foreground hover:text-foreground"
             }`}
         >
-          <CreditCard className="h-3.5 w-3.5" />
+          <CreditCard className="h-3.5 w-3.5" strokeWidth={1.75} />
           Plan & Billing
           {activeTab === "billing" && (
             <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-brand" />
@@ -480,7 +485,7 @@ export default function Profile() {
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
                     placeholder="Enter your username"
-                    className="h-9 w-full rounded-md border border-white/15 bg-surface-950 px-3 py-1.5 text-[13px] -ml-1 text-white placeholder:text-gray-500 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand font-sans transition-colors"
+                    className="h-9 w-full rounded-md border border-border bg-card px-3 py-1.5 text-[13px] text-foreground placeholder:text-muted-foreground focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand/40 font-sans transition-colors"
                   />
                 </div>
 
@@ -492,7 +497,7 @@ export default function Profile() {
                     type="email"
                     value={user?.email || ""}
                     disabled
-                    className="h-9 w-full rounded-md border border-white/10 bg-surface-950/60 px-3 py-1.5 text-[13px] -ml-1 text-gray-400 font-mono cursor-not-allowed"
+                    className="h-9 w-full rounded-md border border-border bg-muted/40 px-3 py-1.5 text-[13px] text-muted-foreground font-mono cursor-not-allowed"
                   />
                 </div>
 
@@ -583,7 +588,7 @@ export default function Profile() {
             <div className="p-4 space-y-5">
               {/* Appearance & Interface Theme */}
               <div>
-                <label className="block text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-2 ml-1">
+                <label className="block text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-2.5">
                   Interface Theme
                 </label>
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -591,22 +596,22 @@ export default function Profile() {
                     type="button"
                     onClick={() => setTheme("light")}
                     className={`flex items-start gap-3 rounded-lg p-4 border text-left transition-all cursor-pointer ${theme === "light"
-                      ? "border-brand bg-brand/10 text-white"
-                      : "border-white/10 bg-surface-950 text-gray-300 hover:border-white/20 hover:bg-white/5"
+                      ? "border-brand bg-brand/10 text-foreground"
+                      : "border-border bg-card text-muted-foreground hover:border-neutral-300 hover:bg-accent/50"
                       }`}
                   >
-                    <div className="rounded-md bg-white/5 p-2 text-gray-300 border border-white/5 shrink-0">
-                      <Sun className="h-4 w-4 text-amber-300" />
+                    <div className="rounded-md bg-muted/60 p-2 text-foreground border border-border/70 shrink-0">
+                      <Sun className="h-4 w-4 text-brand" strokeWidth={1.75} />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <p className="text-[13px] font-semibold">White Theme</p>
-                        <span className="inline-flex items-center rounded-full px-2 py-0.2 text-[10px] font-medium bg-brand/20 text-brand-300 font-sans">
+                        <p className="text-[13px] font-semibold text-foreground">Light Theme</p>
+                        <span className="inline-flex items-center rounded-full border border-border/70 bg-card px-2 py-0.5 text-[10px] font-medium text-muted-foreground font-sans">
                           Default
                         </span>
                       </div>
-                      <p className="mt-0.5 text-[11px] text-gray-400">
-                        Clean, high-contrast, modern white aesthetic for all workspace views.
+                      <p className="mt-0.5 text-[11px] text-muted-foreground">
+                        Clean, high-contrast white aesthetic with warm espresso accents.
                       </p>
                     </div>
                   </button>
@@ -615,17 +620,17 @@ export default function Profile() {
                     type="button"
                     onClick={() => setTheme("dark")}
                     className={`flex items-start gap-3 rounded-lg p-4 border text-left transition-all cursor-pointer ${theme === "dark"
-                      ? "border-brand bg-brand/10 text-white"
-                      : "border-white/10 bg-surface-950 text-gray-300 hover:border-white/20 hover:bg-white/5"
+                      ? "border-brand bg-brand/10 text-foreground"
+                      : "border-border bg-card text-muted-foreground hover:border-neutral-300 hover:bg-accent/50"
                       }`}
                   >
-                    <div className="rounded-md bg-white/5 p-2 text-gray-300 border border-white/5 shrink-0">
-                      <Moon className="h-4 w-4 text-purple-300" />
+                    <div className="rounded-md bg-muted/60 p-2 text-foreground border border-border/70 shrink-0">
+                      <Moon className="h-4 w-4 text-brand" strokeWidth={1.75} />
                     </div>
                     <div>
-                      <p className="text-[13px] font-semibold">Obsidian Dark Theme</p>
-                      <p className="mt-0.5 text-[11px] text-gray-400">
-                        Deep obsidian background with purple brand highlights and hairline borders.
+                      <p className="text-[13px] font-semibold text-foreground">Espresso Dark Theme</p>
+                      <p className="mt-0.5 text-[11px] text-muted-foreground">
+                        Deep warm espresso surfaces with amber highlights and hairline borders.
                       </p>
                     </div>
                   </button>
@@ -748,8 +753,8 @@ export default function Profile() {
                 </h2>
               </div>
 
-              <div className="p-3 space-y-4">
-                <div className="flex items-center gap-3.5 rounded-lg border border-white/10 bg-surface-950 p-3">
+              <div className="p-5 space-y-4">
+                <div className="flex items-center gap-3.5 rounded-lg border border-border bg-muted/30 p-3.5">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-white/10 bg-white/5">
                     {isGoogle ? <GoogleIcon className="h-5 w-5" /> : <Lock className="h-5 w-5 text-gray-400" />}
                   </div>
@@ -766,7 +771,7 @@ export default function Profile() {
                 <div className="space-y-2 pt-1 px-2">
                   <div className="flex items-center justify-between text-xs py-1.5 border-b border-white/5">
                     <span className="text-gray-400">Session Status</span>
-                    <span className="text-emerald-400 font-medium flex items-center gap-1">
+                    <span className="text-gray-300 font-medium flex items-center gap-1">
                       <CheckCircle2 className="h-3 w-3" /> Signed in & Active
                     </span>
                   </div>
@@ -776,7 +781,7 @@ export default function Profile() {
                   </div>
                   <div className="flex items-center justify-between text-xs py-1.5">
                     <span className="text-gray-400">Two-Factor Authentication</span>
-                    <span className="text-gray-400">Managed via Google / Email</span>
+                    <span className="text-gray-300">Managed via Google / Email</span>
                   </div>
                 </div>
               </div>
@@ -790,8 +795,8 @@ export default function Profile() {
                 </h2>
               </div>
 
-              <div className="p-3 space-y-4">
-                <div className="flex items-start gap-3.5 rounded-lg border border-white/10 bg-surface-950 p-3">
+              <div className="p-5 space-y-4">
+                <div className="flex items-start gap-3.5 rounded-lg border border-border bg-muted/30 p-3.5">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md border border-white/10 bg-white/5 text-gray-300">
                     <Laptop className="h-5 w-5" />
                   </div>
@@ -824,30 +829,31 @@ export default function Profile() {
             </article>
           </section>
 
-          {/* Danger Zone */}
-          <article className="overflow-hidden rounded-lg border border-red-500/20 bg-surface-900">
-            <div className="flex items-center justify-between border-b border-red-500/20 px-4 py-3 bg-red-500/5">
+          {/* Session Sign Out Card */}
+          <article className="overflow-hidden rounded-lg border border-border bg-card">
+            <div className="flex items-center justify-between border-b border-border/70 px-5 py-3 bg-muted/35">
               <div className="flex items-center gap-2">
-                <AlertTriangle className="h-4 w-4 text-red-400" />
-                <h2 className="text-sm sm:text-[14px] font-semibold text-red-300">
+                <AlertTriangle className="h-4 w-4 text-brand" strokeWidth={1.75} />
+                <h2 className="text-sm sm:text-[14px] font-semibold text-foreground">
                   Sign Out
                 </h2>
               </div>
             </div>
 
-            <div className="p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div className="p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div>
-                <p className="text-sm font-medium text-white">End Active Session</p>
-                <p className="text-xs text-gray-400 mt-0.5">
+                <p className="text-sm font-medium text-foreground">End Active Session</p>
+                <p className="text-xs text-muted-foreground mt-0.5">
                   Signs you out of this browser and clears your current session.
                 </p>
               </div>
               <Button
                 type="button"
+                variant="outline"
                 onClick={handleLogout}
-                className="h-8 px-3 text-xs sm:text-[13px] font-semibold rounded-md border border-red-500/30 bg-red-500/10 text-red-300 hover:bg-red-500/20 transition shadow-none shrink-0"
+                className="h-8 px-3.5 text-xs sm:text-[13px] font-semibold rounded-md border border-brand/30 bg-brand/10 text-brand hover:bg-brand/15 hover:text-brand transition shadow-none shrink-0 gap-1.5"
               >
-                <LogOut className="h-3.5 w-3.5" />
+                <LogOut className="h-3.5 w-3.5" strokeWidth={1.75} />
                 Sign Out
               </Button>
             </div>
@@ -1083,6 +1089,7 @@ export default function Profile() {
 
         </div>
       )}
+      </div>
     </div>
   );
 }

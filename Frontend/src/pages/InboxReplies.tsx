@@ -1,3 +1,4 @@
+import { PageHeader } from "../components/dashboard/PageHeader";
 import React, { useState, useMemo, useEffect } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
@@ -555,70 +556,65 @@ export default function InboxReplies() {
   };
 
   return (
-    <div className="min-w-0 max-w-full space-y-4 font-sans">
+    <div className="flex min-h-full flex-col min-w-0 max-w-full font-sans lg:h-full">
       <Seo
         title="Inbox & Replies | ColdMailerAI"
         description="Track contact replies, view AI-detected intent, and pause campaigns automatically."
       />
 
-      {/* Top Header Bar */}
-      <section className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-white/10 pb-4">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-white sm:text-2xl flex items-center gap-2.5">
-            <span>Inbox & Replies</span>
-          </h1>
-          <p className="mt-1 max-w-xl text-sm text-gray-400">
-            See who replied, understand their intent, and draft AI-assisted follow-ups.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handleRefresh}
-            disabled={isEmailsFetching}
-            title="Reload saved replies from ColdMailerAI"
-            className="h-8 px-3 text-xs sm:text-[13px] font-medium rounded-md border border-white/15 bg-surface-900 text-white hover:bg-white/5 transition-colors shadow-none inline-flex items-center gap-1.5"
-          >
-            <RefreshCw
-              className={`h-3.5 w-3.5 text-gray-400 ${
-                isEmailsFetching ? "animate-spin text-brand" : ""
-              }`}
-            />
-            Refresh
-          </Button>
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => syncRepliesMutation.mutate()}
-            disabled={syncRepliesMutation.isPending}
-            title="Check Gmail/Outlook now for new incoming replies"
-            className="h-8 px-3 text-xs sm:text-[13px] font-medium rounded-md border border-brand/30 bg-brand/10 text-brand-300 hover:bg-brand/20 transition-colors shadow-none inline-flex items-center gap-1.5"
-          >
-            <RefreshCw
-              className={`h-3.5 w-3.5 text-brand-300 ${
-                syncRepliesMutation.isPending ? "animate-spin" : ""
-              }`}
-            />
-            {syncRepliesMutation.isPending ? "Syncing..." : "Sync Replies"}
-          </Button>
-
-          {!((stats?.total ?? 0) > 0 || inboundEmails.length > 0) && (
+      <PageHeader
+        title="Inbox & Replies"
+        actions={
+          <div className="flex items-center gap-2 shrink-0">
             <Button
               type="button"
+              variant="outline"
               size="sm"
-              onClick={() => setSimulateModalOpen(true)}
-              className="h-8 px-3.5 text-xs sm:text-[13px] font-semibold rounded-md bg-brand text-white hover:bg-brand-400 transition shadow-none"
+              onClick={handleRefresh}
+              disabled={isEmailsFetching}
+              title="Reload saved replies from ColdMailerAI"
+              className="h-8 px-3 text-xs font-medium rounded-md border border-white/15 bg-surface-900 text-white hover:bg-white/5 transition-colors shadow-none inline-flex items-center gap-1.5"
             >
-              Test Incoming Reply
+              <RefreshCw
+                className={`h-3.5 w-3.5 text-gray-400 ${
+                  isEmailsFetching ? "animate-spin text-brand" : ""
+                }`}
+              />
+              Refresh
             </Button>
-          )}
-        </div>
-      </section>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => syncRepliesMutation.mutate()}
+              disabled={syncRepliesMutation.isPending}
+              title="Check Gmail/Outlook now for new incoming replies"
+              className="h-8 px-3 text-xs font-medium rounded-md border border-brand/30 bg-brand/10 text-brand-300 hover:bg-brand/20 transition-colors shadow-none inline-flex items-center gap-1.5"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 text-brand-300 ${
+                  syncRepliesMutation.isPending ? "animate-spin" : ""
+                }`}
+              />
+              {syncRepliesMutation.isPending ? "Syncing..." : "Sync Replies"}
+            </Button>
+
+            {!((stats?.total ?? 0) > 0 || inboundEmails.length > 0) && (
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => setSimulateModalOpen(true)}
+                className="h-8 px-3.5 text-xs font-semibold rounded-md bg-brand text-white hover:bg-brand-400 transition shadow-none"
+              >
+                Test Incoming Reply
+              </Button>
+            )}
+          </div>
+        }
+      />
+
+      <div className="flex w-full flex-1 min-h-0 flex-col gap-3 px-3 pb-4 pt-3 sm:px-4 lg:px-5">
 
       {/* Gmail Read Scope Notice if Re-auth is required */}
       {syncRepliesMutation.data?.reauthRequired?.length > 0 && (
@@ -676,7 +672,7 @@ export default function InboxReplies() {
                 <span>{tab.label}</span>
                 {typeof tab.count === "number" && tab.count > 0 && (
                   <span
-                    className={`text-[11px] font-mono px-1.5 py-0.5 rounded-full tabular-nums ${
+                    className={`text-[11px] font-medium font-mono px-1.5 py-0.5 rounded-full tabular-nums ${
                       isActive ? "bg-brand text-white" : "bg-white/10 text-gray-300"
                     }`}
                   >
@@ -733,7 +729,7 @@ export default function InboxReplies() {
       </section>
 
       {/* Two-Pane Master-Detail Inbox View */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 h-auto lg:h-[calc(100dvh-340px)] min-h-[560px]">
+      <div className="grid flex-1 min-h-0 grid-cols-1 gap-3 lg:grid-cols-12">
         {/* Left Pane: Email Thread List (4 cols) */}
         <div className="lg:col-span-4 rounded-lg border border-white/10 bg-surface-900 flex flex-col overflow-hidden shadow-none h-full min-h-0">
           <div className="p-3.5 border-b border-white/10 flex items-center justify-between bg-surface-950 shrink-0">
@@ -798,12 +794,18 @@ export default function InboxReplies() {
                         handleSelectThread(thread);
                       }
                     }}
-                    className={`p-3.5 cursor-pointer transition-colors border-l-2 relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/50 ${
+                    className={`p-3.5 cursor-pointer transition-colors relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand/50 ${
                       isSelected
-                        ? "bg-white/5 border-brand"
-                        : "border-transparent hover:bg-white/[0.03]"
+                        ? "bg-muted"
+                        : "hover:bg-accent/50"
                     }`}
                   >
+                    {isSelected && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-y-0 left-0 w-[2px] bg-brand"
+                      />
+                    )}
                     {/* Top Row: Sender + Company + Thread Count + Timestamp + Unread Dot */}
                     <div className="flex items-center justify-between gap-2 mb-1">
                       <div className="flex items-center gap-1.5 min-w-0">
@@ -1480,6 +1482,7 @@ export default function InboxReplies() {
             : undefined
         }
       />
+      </div>
     </div>
   );
 }

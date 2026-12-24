@@ -337,19 +337,19 @@ export function NotificationBell() {
                 {searchTerm
                   ? "No matching alerts"
                   : filter === "unread"
-                  ? "All caught up"
-                  : filter === "hot"
-                  ? "No hot leads yet"
-                  : "No notifications"}
+                    ? "All caught up"
+                    : filter === "hot"
+                      ? "No hot leads yet"
+                      : "No notifications"}
               </p>
               <p className="mt-1 text-xs text-gray-400 max-w-sm mx-auto leading-relaxed">
                 {searchTerm
                   ? `No notifications found matching "${searchTerm}". Try clearing your search term.`
                   : filter === "unread"
-                  ? "You have reviewed all incoming alerts. New prospect replies will show here."
-                  : filter === "hot"
-                  ? "Prospects replying with high interest will trigger priority alerts here."
-                  : "Campaign replies, objections, and milestones will appear here in real-time."}
+                    ? "You have reviewed all incoming alerts. New prospect replies will show here."
+                    : filter === "hot"
+                      ? "Prospects replying with high interest will trigger priority alerts here."
+                      : "Campaign replies, objections, and milestones will appear here in real-time."}
               </p>
             </div>
           ) : (
@@ -384,86 +384,77 @@ export function NotificationBell() {
                     }
                   }}
                   className={cn(
-                    "group relative flex items-start gap-3.5 p-4 cursor-pointer transition-colors text-left outline-none",
+                    "group relative flex items-start gap-3 p-5 cursor-pointer transition-colors text-left outline-none",
                     item.isRead
                       ? "bg-transparent hover:bg-white/[0.04] border-l-2 border-l-transparent"
                       : "bg-brand/[0.03] hover:bg-brand/[0.07] border-l-2 border-l-brand"
                   )}
                 >
                   {/* Body & Meta */}
-                  <div className="flex-1 min-w-0 pr-2">
-                    {/* Meta Row: Badges, Company, Timestamp */}
-                    <div className="flex items-center justify-between gap-2 mb-1.5">
-                      <div className="flex items-center gap-2 flex-wrap min-w-0">
-                        {/* Unread micro-dot */}
+                  <div className="flex-1 min-w-0">
+                    {/* Single compact line: unread dot + title + timestamp */}
+                    <div className="flex items-center justify-between gap-4">
+                      <div className="flex min-w-0 items-center gap-2">
                         {!item.isRead && (
                           <span
                             title="Unread"
-                            className="h-1.5 w-1.5 rounded-full bg-brand-400 shrink-0"
+                            className="h-1.5 w-1.5 rounded-full bg-brand shrink-0"
                           />
                         )}
-
-                        {isUrgent && (
-                          <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30 uppercase tracking-wider font-sans">
-                            <span className="h-1 w-1 rounded-full bg-rose-400" />
-                            Priority
-                          </span>
-                        )}
+                        <p
+                          className={cn(
+                            "text-sm font-semibold leading-snug line-clamp-1",
+                            item.isRead ? "text-gray-200" : "text-white"
+                          )}
+                        >
+                          {displayTitle}
+                        </p>
                       </div>
 
-                      {/* Timestamp */}
-                      <span
-                        className="text-[11px] font-mono tabular-nums text-gray-400 shrink-0 whitespace-nowrap"
-                        title={new Date(item.createdAt).toLocaleString()}
-                      >
-                        {formattedTime}
-                      </span>
-                    </div>
+                      <div className="flex shrink-0 items-center gap-2">
+                        <span
+                          className="text-[11px] font-mono tabular-nums text-gray-400 whitespace-nowrap"
+                          title={new Date(item.createdAt).toLocaleString()}
+                        >
+                          {formattedTime}
+                        </span>
 
-                    {/* Notification Title */}
-                    <p
-                      className={cn(
-                        "text-sm font-semibold leading-snug line-clamp-1",
-                        item.isRead ? "text-gray-200" : "text-white"
-                      )}
-                    >
-                      {displayTitle}
-                    </p>
+                        {/* Quick Action Hover Bar */}
+                        <div
+                          className="opacity-0 group-hover:opacity-100 flex items-center gap-1.5 shrink-0 transition-opacity"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {!item.isRead && (
+                            <button
+                              type="button"
+                              onClick={() => markReadMutation.mutate(item._id)}
+                              disabled={markReadMutation.isPending}
+                              title="Mark as read"
+                              aria-label="Mark as read"
+                              className="rounded p-0.5 text-gray-400 hover:text-white transition-colors cursor-pointer"
+                            >
+                              <Check className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => deleteMutation.mutate(item._id)}
+                            disabled={deleteMutation.isPending}
+                            title="Dismiss alert"
+                            aria-label="Dismiss alert"
+                            className="rounded p-0.5 text-gray-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
 
                     {/* Message Preview */}
                     <p className="text-xs text-gray-400 line-clamp-2 mt-1 leading-relaxed">
                       {displayMessage}
                     </p>
-                  </div>
-
-                  {/* Quick Action Hover Bar */}
-                  <div
-                    className="opacity-0 group-hover:opacity-100 flex items-center gap-2 shrink-0 transition-opacity"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    {!item.isRead && (
-                      <button
-                        type="button"
-                        onClick={() => markReadMutation.mutate(item._id)}
-                        disabled={markReadMutation.isPending}
-                        title="Mark as read"
-                        aria-label="Mark as read"
-                        className="pr-2.5 rounded-md text-gray-400 hover:text-white transition-colors cursor-pointer"
-                      >
-                        <Check className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={() => deleteMutation.mutate(item._id)}
-                      disabled={deleteMutation.isPending}
-                      title="Dismiss alert"
-                      aria-label="Dismiss alert"
-                      className="rounded-md text-gray-400 hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
                   </div>
                 </div>
               );

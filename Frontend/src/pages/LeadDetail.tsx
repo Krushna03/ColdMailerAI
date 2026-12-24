@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { PageHeader } from "../components/dashboard/PageHeader";
 import Seo from "../components/common/Seo";
 import { useToast } from "@/hooks/use-toast";
 import { useCurrentUser } from "../hooks/useUser";
@@ -239,8 +240,16 @@ export default function LeadDetail() {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="min-h-full bg-background font-sans text-foreground">
       <Seo title={`${lead.name} · Contact`} path={`/dashboard/leads/${leadId}`} noIndex />
+
+      <PageHeader
+        title="Contact Details"
+        backTo="/dashboard/leads"
+        backLabel="Back to Contacts"
+      />
+
+      <div className="w-full space-y-5 px-3 pb-12 pt-4 sm:px-4 lg:px-6">
 
       <LeadDetailHeader
         lead={lead}
@@ -404,6 +413,7 @@ export default function LeadDetail() {
         conversationKey={leadId ? `lead:${leadId}` : undefined}
         initialLeadId={leadId}
       />
+      </div>
     </div>
   );
 }

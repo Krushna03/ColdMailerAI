@@ -1,3 +1,4 @@
+import { PageHeader } from "../components/dashboard/PageHeader";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -232,47 +233,42 @@ export default function Sequences() {
   };
 
   return (
-    <div className="space-y-5 text-white">
+    <div className="min-h-full text-white">
       <Seo
         title="Campaigns | ColdMailerAI"
         description="Multi-step automated email campaigns with follow-up scheduling and auto-stop on reply."
       />
 
-      {/* Header */}
-      <section className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-white/10 pb-2">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-white sm:text-[23px]">
-            Campaigns
-          </h1>
-          <p className="mt-1 max-w-xl text-[13px] text-gray-400">
-            Build multi-step email campaigns that automatically pause when someone replies.
-          </p>
-        </div>
+      <PageHeader
+        title="Campaigns"
+        actions={
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => triggerRunMutation.mutate()}
+              disabled={triggerRunMutation.isPending}
+              className="h-8 px-3 text-xs font-medium rounded-md border border-white/15 bg-surface-900 text-white hover:bg-white/5 transition-colors hover:text-white gap-1.5"
+            >
+              <RefreshCw
+                className={`h-3 w-3 ${triggerRunMutation.isPending ? "animate-spin" : ""}`}
+              />
+              Send Due Emails
+            </Button>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => triggerRunMutation.mutate()}
-            disabled={triggerRunMutation.isPending}
-            className="h-8 px-3 text-xs sm:text-[13px] font-medium rounded-md border border-white/15 bg-surface-900 text-white hover:bg-white/5 transition-colors hover:text-white"
-          >
-            <RefreshCw
-              className={`h-3 w-3 ${triggerRunMutation.isPending ? "animate-spin" : ""}`}
-            />
-            Send Due Emails
-          </Button>
+            <Button
+              type="button"
+              onClick={() => setCreateModalOpen(true)}
+              className="h-8 px-3 text-xs rounded-md bg-brand text-white hover:bg-brand-400 font-semibold shadow-none transition-colors flex items-center gap-1.5 hover:text-white"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              New Campaign
+            </Button>
+          </div>
+        }
+      />
 
-          <Button
-            type="button"
-            onClick={() => setCreateModalOpen(true)}
-            className="h-8 px-3 text-xs sm:text-[13px] rounded-md bg-brand text-white hover:bg-brand-400 font-medium shadow-none transition-colors flex items-center gap-1.5 hover:text-white"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            New Campaign
-          </Button>
-        </div>
-      </section>
+      <div className="w-full space-y-5 px-3 pb-10 pt-4 sm:px-4 lg:px-6">
 
       {/* Sequences Header & Filters */}
       <section className="space-y-4">
@@ -837,6 +833,7 @@ export default function Sequences() {
         isDeleting={deleteMutation.isPending}
         onConfirm={handleDeleteConfirm}
       />
+      </div>
     </div>
   );
 }

@@ -1,5 +1,4 @@
-import { Link } from "react-router-dom";
-import { ArrowLeft, CalendarPlus, Mail, Send, Sparkles } from "lucide-react";
+import { CalendarPlus, Mail, Send, Sparkles } from "lucide-react";
 import { Button } from "../ui/button";
 import {
   statusBadgeClass,
@@ -27,6 +26,14 @@ interface LeadDetailHeaderProps {
   canMarkLatestSent?: boolean;
 }
 
+function getInitials(name?: string): string {
+  if (!name) return "?";
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "?";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
 export default function LeadDetailHeader({
   lead,
   onAddFollowUp,
@@ -41,80 +48,74 @@ export default function LeadDetailHeader({
   const jobTitle = getLeadJobTitle(lead);
 
   return (
-    <>
-      <div className="-mb-4">
-        <Link
-          to="/dashboard/leads"
-          className="inline-flex items-center gap-2 text-sm text-gray-400 transition hover:text-white"
-        >
-          <ArrowLeft className="h-4 w-4" />
-          Back to contacts
-        </Link>
-      </div>
-
-      <div className="sticky top-14 z-20 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 py-2 border-b border-white/10 bg-surface-950/95 backdrop-blur-md">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-3">
-              <h1 className="truncate text-xl font-semibold text-white sm:text-[22px]">
-                {lead.name}
-              </h1>
-              <span
-                className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${statusBadgeClass(
-                  lead.status
-                )}`}
-              >
-                {statusLabel(lead.status)}
-              </span>
-            </div>
-            <p className="mt-1 text-[13px] text-gray-400">
-              {[jobTitle, companyName].filter(Boolean).join(" · ") || "No company/role yet"}
-              {lead.email ? ` · ${lead.email}` : ""}
-            </p>
+    <section className="flex flex-col gap-4 rounded-xl border border-border bg-card px-5 py-4 shadow-elev-1 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex min-w-0 items-center gap-3.5">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border bg-muted/70 font-mono text-sm font-semibold text-foreground">
+          {getInitials(lead.name)}
+        </span>
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 className="truncate text-lg font-semibold tracking-tight text-foreground">
+              {lead.name}
+            </h2>
+            <span
+              className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ring-inset ${statusBadgeClass(
+                lead.status
+              )}`}
+            >
+              {statusLabel(lead.status)}
+            </span>
           </div>
-
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={onAddFollowUp}
-              className="border border-white/15 bg-surface-900 text-white hover:bg-white/5 hover:text-gray-100 text-xs sm:text-[12px] px-3 h-8 rounded-md"
-            >
-              <CalendarPlus className="h-3 w-3" />
-              Add follow-up
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={!canMarkLatestSent || isMarkingSent}
-              onClick={onMarkLatestSent}
-              className="border border-white/15 bg-surface-900 text-white hover:bg-white/5 disabled:opacity-40 hover:text-gray-100 text-xs sm:text-[12.5px] px-3 h-8 rounded-md"
-            >
-              <Send className="h-3.5 w-3.5" />
-              {isMarkingSent ? "Marking..." : "Mark latest sent"}
-            </Button>
-            {onOpenContextualAI && (
-              <Button
-                type="button"
-                onClick={onOpenContextualAI}
-                className="bg-brand text-white hover:bg-brand-400 text-xs sm:text-[12.5px] px-3 h-8 rounded-md font-semibold shadow-none flex items-center"
-              >
-                <Sparkles className="h-3.5 w-3.5" />
-                AI Email Writer
-              </Button>
-            )}
-            <Button
-              type="button"
-              disabled={isGenerating}
-              onClick={onGenerate}
-              className="bg-brand text-white hover:bg-brand-400 text-xs sm:text-[12.5px] px-3 h-8 rounded-md font-semibold shadow-none"
-            >
-              <Mail className="h-3.5 w-3.5" />
-              {isGenerating ? "Generating..." : "Generate email"}
-            </Button>
-          </div>
+          <p className="mt-0.5 truncate text-xs text-muted-foreground">
+            {[jobTitle, companyName].filter(Boolean).join(" · ") || "No company or role yet"}
+            {lead.email ? (
+              <span className="font-mono"> · {lead.email}</span>
+            ) : null}
+          </p>
         </div>
       </div>
-    </>
+
+      <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={onAddFollowUp}
+          className="h-8 gap-1.5 rounded-md border-border bg-card px-3 text-xs font-medium text-foreground shadow-none hover:bg-accent hover:text-foreground"
+        >
+          <CalendarPlus className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} />
+          Add follow-up
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={!canMarkLatestSent || isMarkingSent}
+          onClick={onMarkLatestSent}
+          className="h-8 gap-1.5 rounded-md border-border bg-card px-3 text-xs font-medium text-foreground shadow-none hover:bg-accent hover:text-foreground disabled:opacity-40"
+        >
+          <Send className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} />
+          {isMarkingSent ? "Marking..." : "Mark latest sent"}
+        </Button>
+        {onOpenContextualAI && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={onOpenContextualAI}
+            className="h-8 gap-1.5 rounded-md border-brand/30 bg-brand/5 px-3 text-xs font-semibold text-brand shadow-none hover:bg-brand/10 hover:text-brand"
+          >
+            <Sparkles className="h-3.5 w-3.5" strokeWidth={1.75} />
+            AI Email Writer
+          </Button>
+        )}
+        <Button
+          type="button"
+          disabled={isGenerating}
+          onClick={onGenerate}
+          className="h-8 gap-1.5 rounded-md bg-brand px-3.5 text-xs font-semibold text-white shadow-none hover:bg-brand-400"
+        >
+          <Mail className="h-3.5 w-3.5" strokeWidth={1.75} />
+          {isGenerating ? "Generating..." : "Generate email"}
+        </Button>
+      </div>
+    </section>
   );
 }

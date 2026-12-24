@@ -1,3 +1,4 @@
+import { PageHeader } from "../components/dashboard/PageHeader";
 import { useState, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import {
@@ -21,8 +22,18 @@ import {
   Check,
   AlertTriangle,
   KeyRound,
+  Search,
+  MoreHorizontal,
+  Plus,
 } from "lucide-react";
 import Seo from "../components/common/Seo";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "../components/ui/dropdown-menu";
 import { parseMailboxError } from "../utils/mailboxErrors";
 import {
   useMailboxes,
@@ -102,6 +113,10 @@ export default function Mailboxes() {
   // Delete confirmation dialog
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [mailboxToDelete, setMailboxToDelete] = useState(null);
+
+  // List filter & search (Chimp Mail editorial table style)
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [searchQuery, setSearchQuery] = useState("");
 
   // Form states
   const [smtpForm, setSmtpForm] = useState({
@@ -389,9 +404,15 @@ export default function Mailboxes() {
 
   // Aggregated stats
   const totalMailboxes = mailboxes.length;
-  const activeCount = mailboxes.filter((m) => m.status === "active").length;
+  const activeCount = mailboxes.filter((m) => m.status === "active" && !m.health?.lastError).length;
+  const pausedCount = mailboxes.filter((m) => m.status === "paused").length;
+  const errorCount = mailboxes.filter((m) => m.status === "error" || Boolean(m.health?.lastError)).length;
   const totalSentToday = mailboxes.reduce((acc, m) => acc + (m.sentToday || 0), 0);
   const totalDailyCapacity = mailboxes.reduce((acc, m) => acc + (m.dailyLimit || 50), 0);
+  const totalQuotaPercent =
+    totalDailyCapacity > 0
+      ? Math.min(100, Math.round((totalSentToday / totalDailyCapacity) * 100))
+      : 0;
   const avgHealth =
     totalMailboxes > 0
       ? Math.round(
@@ -400,467 +421,537 @@ export default function Mailboxes() {
       )
       : 100;
 
+  const filteredMailboxes = mailboxes.filter((m) => {
+    const hasErr = m.status === "error" || Boolean(m.health?.lastError);
+    if (statusFilter === "active" && (m.status !== "active" || hasErr)) return false;
+    if (statusFilter === "paused" && m.status !== "paused") return false;
+    if (statusFilter === "error" && !hasErr) return false;
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      (m.email || "").toLowerCase().includes(q) ||
+      (m.name || "").toLowerCase().includes(q) ||
+      (m.provider || "").toLowerCase().includes(q)
+    );
+  });
+
   return (
-    <div className="min-w-0 max-w-full space-y-4 font-sans">
+    <div className="min-h-full min-w-0 max-w-full bg-background font-sans text-foreground">
       <Seo title="Email Accounts" path="/dashboard/mailboxes" noIndex />
 
-      {/* Standard Header Section matching Leads and Dashboard */}
-      <section className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-white/10 pb-2">
-        <div>
-          <h1 className="text-xl font-semibold text-white tracking-tight sm:text-2xl">
-            Email Accounts
-          </h1>
-          <p className="mt-1 max-w-xl text-sm text-gray-400">
-            Connect your email accounts and manage daily sending limits.
-          </p>
-        </div>
+      <PageHeader
+        title="Email Accounts"
+        actions={
+          <div className="flex items-center gap-2">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  disabled={isOAuthRedirecting}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-card px-3 text-xs font-medium text-foreground transition-colors hover:bg-accent focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:opacity-50"
+                >
+                  Connect provider
+                  <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="end"
+                className="w-56 rounded-lg border border-border bg-popover p-2 text-popover-foreground shadow-elev-2"
+              >
+                <DropdownMenuItem
+                  onClick={handleConnectGmail}
+                  className="cursor-pointer gap-2.5 rounded-md px-2.5 py-2 text-xs font-medium focus:bg-accent"
+                >
+                  <GoogleIcon className="h-3.5 w-3.5" />
+                  Google Workspace (Gmail)
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={handleConnectOutlook}
+                  className="cursor-pointer gap-2.5 rounded-md px-2.5 py-2 text-xs font-medium focus:bg-accent"
+                >
+                  <OutlookIcon className="h-3.5 w-3.5" />
+                  Microsoft 365 (Outlook)
+                </DropdownMenuItem>
+                <DropdownMenuSeparator className="my-1 bg-border" />
+                <DropdownMenuItem
+                  onClick={() => setSmtpModalOpen(true)}
+                  className="cursor-pointer gap-2.5 rounded-md px-2.5 py-2 text-xs font-medium focus:bg-accent"
+                >
+                  <Server className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} />
+                  Custom SMTP server
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handleConnectGmail}
-            disabled={isOAuthRedirecting}
-            className="h-9 px-3 text-xs sm:text-[12px] font-medium rounded-md border border-white/15 bg-surface-900 text-white hover:bg-white/5 transition-colors hover:text-white"
-          >
-            <GoogleIcon className="h-3 w-3" />
-            Connect Gmail
-          </Button>
-
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handleConnectOutlook}
-            disabled={isOAuthRedirecting}
-            className="h-9 px-3 text-xs sm:text-[12px] font-medium rounded-md border border-white/15 bg-surface-900 text-white hover:bg-white/5 transition-colors hover:text-white"
-          >
-            <OutlookIcon className="h-3 w-3" />
-            Connect Outlook
-          </Button>
-
-          <Button
-            type="button"
-            onClick={() => setSmtpModalOpen(true)}
-            className="h-9 px-3.5 text-xs sm:text-[12px] rounded-md bg-brand text-white hover:bg-brand-400 font-medium shadow-none transition-colors flex items-center gap-1.5 hover:text-white"
-          >
-            <Server className="h-3 w-3" />
-            Connect SMTP
-          </Button>
-        </div>
-      </section>
-
-      {/* Overview Stat Cards matching Dashboard.jsx */}
-      <section className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
-        {/* Connected mailboxes */}
-        <article className="rounded-lg border border-white/10 bg-surface-900 px-4 py-2">
-          <div className="flex items-center justify-between">
-            <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">
-              Connected accounts
-            </p>
-            <span className="rounded-md bg-white/5 p-1.5 text-gray-300 border border-white/5">
-              <Mail className="h-3.5 w-3.5" />
-            </span>
+            <Button
+              type="button"
+              onClick={() => setSmtpModalOpen(true)}
+              className="flex h-8 items-center gap-1.5 rounded-md bg-brand px-3.5 text-xs font-semibold text-white shadow-none transition-colors hover:bg-brand-400 hover:text-white"
+            >
+              <Plus className="h-3.5 w-3.5" strokeWidth={2} />
+              Add SMTP
+            </Button>
           </div>
-          <div className="mt-1 flex items-baseline gap-2">
-            <p className="text-lg sm:text-xl font-semibold text-white tracking-tight font-mono tabular-nums">
-              {totalMailboxes}
-            </p>
-          </div>
-          <p className="mt-0.5 text-xs text-gray-400">
-            Emails sent automatically in rotation
-          </p>
-        </article>
+        }
+      />
 
-        {/* Daily Send Capacity */}
-        <article className="rounded-lg border border-white/10 bg-surface-900 px-4 py-2.5">
-          <div className="flex items-center justify-between">
-            <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">
-              Daily send limit
+      <div className="w-full space-y-5 px-3 pb-12 pt-5 sm:px-4 lg:px-6">
+        {/* Unified horizontal summary strip (editorial Chimp Mail density) */}
+        <section className="grid grid-cols-2 divide-border/70 overflow-hidden rounded-xl border border-border bg-card shadow-elev-1 lg:grid-cols-4 lg:divide-x">
+          <div className="border-b border-r border-border/70 px-5 py-4 lg:border-b-0 lg:border-r-0">
+            <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+              Connected
             </p>
-            <span className="rounded-md bg-white/5 p-1.5 text-gray-300 border border-white/5">
-              <Send className="h-3.5 w-3.5" />
-            </span>
+            <div className="mt-1.5 flex items-baseline gap-2">
+              <span className="font-mono text-2xl font-medium leading-none tracking-tight text-foreground tabular-nums">
+                {totalMailboxes}
+              </span>
+              <span className="text-xs text-muted-foreground">
+                {activeCount} active
+              </span>
+            </div>
           </div>
-          <div className="mt-1 flex items-baseline gap-1.5">
-            <p className="text-lg sm:text-xl font-semibold text-white tracking-tight font-mono tabular-nums">
-              {totalSentToday}{" "}
-              <span className="text-sm font-normal text-gray-400 font-mono">
+
+          <div className="border-b border-border/70 px-5 py-4 lg:border-b-0">
+            <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+              Sent today
+            </p>
+            <div className="mt-1.5 flex items-baseline gap-1.5">
+              <span className="font-mono text-2xl font-medium leading-none tracking-tight text-foreground tabular-nums">
+                {totalSentToday}
+              </span>
+              <span className="font-mono text-xs text-muted-foreground tabular-nums">
                 / {totalDailyCapacity}
               </span>
-            </p>
-            <span className="text-xs text-gray-400 font-sans">emails</span>
+            </div>
           </div>
-          <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
-            <div
-              className="h-full rounded-full bg-brand transition-all duration-300"
-              style={{
-                width: `${totalDailyCapacity > 0
-                  ? Math.min(100, Math.round((totalSentToday / totalDailyCapacity) * 100))
-                  : 0
-                  }%`,
-              }}
-            />
-          </div>
-        </article>
 
-        {/* Deliverability Health */}
-        <article className="rounded-lg border border-white/10 bg-surface-900 px-4 py-2.5">
-          <div className="flex items-center justify-between">
-            <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">
+          <div className="border-r border-border/70 px-5 py-4 lg:border-r-0">
+            <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
               Sender health
             </p>
-            <span className="rounded-md bg-white/5 p-1.5 text-gray-300 border border-white/5">
-              <Activity className="h-3.5 w-3.5" />
-            </span>
-          </div>
-          <div className="mt-1 flex items-baseline gap-2">
-            <p className="text-lg sm:text-xl font-semibold text-white tracking-tight font-mono tabular-nums">
-              {avgHealth}%
-            </p>
-          </div>
-          <p className="mt-0.5 text-xs text-gray-400">
-            Tracks inbox reputation continuously
-          </p>
-        </article>
-
-        {/* Credential Security */}
-        <article className="rounded-lg border border-white/10 bg-surface-900 px-4 py-2.5">
-          <div className="flex items-center justify-between">
-            <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">
-              Account security
-            </p>
-            <span className="rounded-md bg-white/5 p-1.5 text-gray-300 border border-white/5">
-              <ShieldCheck className="h-3.5 w-3.5" />
-            </span>
-          </div>
-          <div className="mt-1 flex items-baseline gap-2">
-            <p className="text-lg sm:text-xl font-semibold text-white tracking-tight font-mono tabular-nums">
-              AES-256
-            </p>
-            <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium bg-white/10 text-white ring-1 ring-inset ring-white/20 font-sans">
-              Encrypted
-            </span>
-          </div>
-          <p className="mt-0.5 text-xs text-gray-400">
-            Credentials stored with encryption
-          </p>
-        </article>
-      </section>
-
-      {/* Mailbox List / Cards */}
-      <section className="space-y-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-sm sm:text-base font-semibold text-white">Connected Accounts</h2>
-            <p className="text-xs text-gray-400 mt-0.5">
-              Accounts actively used to send your outreach emails
-            </p>
-          </div>
-        </div>
-
-        {mailboxes.length === 0 ? (
-          /* Empty State matching LeadsTable / Dashboard aesthetic */
-          <div className="rounded-lg border border-dashed border-white/15 bg-surface-900 p-8 sm:p-9 text-center">
-            <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-md border border-white/10 bg-white/5 text-gray-300">
-              <Mail className="h-5 w-5 text-brand-300" />
-            </div>
-
-            <h3 className="mt-3 text-base sm:text-lg font-semibold text-white tracking-tight">
-              No Email Accounts Connected
-            </h3>
-            <p className="mx-auto mt-1 max-w-lg text-xs sm:text-sm text-gray-400">
-              Connect your Gmail, Outlook, or custom email account to start sending automated outreach emails.
-            </p>
-
-            {/* Provider Connection Cards */}
-            <div className="mt-8 grid grid-cols-1 gap-4 text-left sm:grid-cols-3 max-w-5xl mx-auto">
-              {/* Google Workspace */}
-              <div
-                role="button"
-                tabIndex={0}
-                onClick={handleConnectGmail}
-                onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && handleConnectGmail()}
-                className="group relative rounded-lg border border-white/10 bg-surface-950 p-5 transition hover:border-white/20 hover:bg-white/5 cursor-pointer flex flex-col justify-between"
-              >
-                <div>
-                  <div className="flex h-9 w-9 items-center justify-center rounded-md border border-white/10 bg-white/5">
-                    <GoogleIcon className="h-5 w-5" />
-                  </div>
-                  <h4 className="mt-3 text-sm font-semibold text-white group-hover:text-brand-300 transition-colors">
-                    Google Workspace
-                  </h4>
-                  <p className="mt-1 text-xs sm:text-sm leading-relaxed text-gray-400">
-                    Sign in with Google to connect your Gmail account quickly and securely.
-                  </p>
-                </div>
-                <div className="mt-4 flex items-center gap-1.5 text-xs sm:text-sm font-medium text-brand-300 group-hover:text-white transition-colors">
-                  <span>Connect Google</span>
-                  <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
-                </div>
-              </div>
-
-              {/* Microsoft 365 */}
-              <div
-                role="button"
-                tabIndex={0}
-                onClick={handleConnectOutlook}
-                onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && handleConnectOutlook()}
-                className="group relative rounded-lg border border-white/10 bg-surface-950 p-5 transition hover:border-white/20 hover:bg-white/5 cursor-pointer flex flex-col justify-between"
-              >
-                <div>
-                  <div className="flex h-9 w-9 items-center justify-center rounded-md border border-white/10 bg-white/5">
-                    <OutlookIcon className="h-5 w-5" />
-                  </div>
-                  <h4 className="mt-3 text-sm font-semibold text-white group-hover:text-brand-300 transition-colors">
-                    Microsoft 365
-                  </h4>
-                  <p className="mt-1 text-xs sm:text-sm leading-relaxed text-gray-400">
-                    Sign in with Microsoft to connect your Outlook or Office 365 account.
-                  </p>
-                </div>
-                <div className="mt-4 flex items-center gap-1.5 text-xs sm:text-sm font-medium text-brand-300 group-hover:text-white transition-colors">
-                  <span>Connect Outlook</span>
-                  <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
-                </div>
-              </div>
-
-              {/* Custom SMTP */}
-              <div
-                role="button"
-                tabIndex={0}
-                onClick={() => setSmtpModalOpen(true)}
-                onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && setSmtpModalOpen(true)}
-                className="group relative rounded-lg border border-white/10 bg-surface-950 p-5 transition hover:border-white/20 hover:bg-white/5 cursor-pointer flex flex-col justify-between"
-              >
-                <div>
-                  <div className="flex h-9 w-9 items-center justify-center rounded-md border border-white/10 bg-white/5">
-                    <Server className="h-5 w-5 text-brand-300" />
-                  </div>
-                  <h4 className="mt-3 text-sm font-semibold text-white group-hover:text-brand-300 transition-colors">
-                    Custom SMTP
-                  </h4>
-                  <p className="mt-1 text-xs sm:text-sm leading-relaxed text-gray-400">
-                    Use your own mail server, SendGrid, Amazon SES, or any SMTP provider.
-                  </p>
-                </div>
-                <div className="mt-4 flex items-center gap-1.5 text-xs sm:text-sm font-medium text-brand-300 group-hover:text-white transition-colors">
-                  <span>Configure SMTP</span>
-                  <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5" />
-                </div>
-              </div>
+            <div className="mt-1.5 flex items-baseline gap-2">
+              <span className="font-mono text-2xl font-medium leading-none tracking-tight text-foreground tabular-nums">
+                {avgHealth}%
+              </span>
+              <span className="text-xs text-muted-foreground">avg score</span>
             </div>
           </div>
-        ) : (
-          /* Active Mailboxes Grid */
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            {mailboxes.map((mailbox) => {
-              const quotaPercent = Math.min(
-                100,
-                Math.round(((mailbox.sentToday || 0) / (mailbox.dailyLimit || 50)) * 100)
-              );
-              const isTesting =
-                testConnectionMutation.isPending &&
-                testConnectionMutation.variables === mailbox._id;
 
-              return (
-                <div
-                  key={mailbox._id}
-                  className="rounded-lg border border-white/10 bg-surface-900 p-3 transition hover:border-white/20"
+          <div className="px-5 py-4">
+            <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+              Security
+            </p>
+            <div className="mt-1.5 flex items-center gap-2">
+              <span className="font-mono text-lg font-medium leading-none tracking-tight text-foreground tabular-nums">
+                AES-256
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-full border border-border bg-muted/60 px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                <Lock className="h-2.5 w-2.5" strokeWidth={2} />
+                Encrypted
+              </span>
+            </div>
+          </div>
+        </section>
+
+        {/* Main Accounts Panel (Chimp Mail campaigns-list layout) */}
+        <section className="overflow-hidden rounded-xl border border-border bg-card shadow-elev-1">
+          {/* Toolbar: Filter Tabs + Search */}
+          <div className="flex flex-col gap-3 border-b border-border/70 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center gap-1">
+              {[
+                { id: "all", label: "All", count: totalMailboxes },
+                { id: "active", label: "Active", count: activeCount },
+                { id: "paused", label: "Paused", count: pausedCount },
+                { id: "error", label: "Needs attention", count: errorCount },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setStatusFilter(tab.id)}
+                  className={`inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors ${
+                    statusFilter === tab.id
+                      ? "bg-accent text-foreground font-semibold"
+                      : "text-muted-foreground hover:bg-accent/50 hover:text-foreground"
+                  }`}
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-white/10 bg-surface-950">
-                        {mailbox.provider === "gmail" ? (
-                          <GoogleIcon className="h-4 w-4" />
-                        ) : mailbox.provider === "outlook" ? (
-                          <OutlookIcon className="h-4 w-4" />
-                        ) : (
-                          <Server className="h-4 w-4 text-brand-300" />
-                        )}
-                      </div>
+                  <span>{tab.label}</span>
+                  <span className="font-mono text-[10px] text-muted-foreground tabular-nums">
+                    {tab.count}
+                  </span>
+                </button>
+              ))}
+            </div>
 
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <p className="truncate text-[13px] font-semibold text-white">
-                            {mailbox.email}
-                          </p>
-                          {mailbox.isDefault && (
-                            <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium bg-brand/15 text-brand-200 ring-1 ring-inset ring-brand/30">
-                              Default
-                            </span>
-                          )}
-                        </div>
-                        <p className="truncate text-xs text-gray-400 mt-0.5">
-                          {mailbox.name ? `${mailbox.name} • ` : ""}
-                          Provider: {mailbox.provider.toUpperCase()}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
+            <div className="relative w-full sm:w-64">
+              <Search
+                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+                strokeWidth={1.75}
+              />
+              <Input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search email or provider..."
+                className="h-8 rounded-md border-border bg-background pl-8 text-xs text-foreground placeholder:text-muted-foreground focus-visible:ring-ring/40"
+              />
+            </div>
+          </div>
 
-                  {/* Quota & Health Section */}
-                  <div className="mt-3 space-y-3 rounded-md border border-white/5 bg-surface-950 p-4">
-                    <div>
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="text-gray-400">Daily Send Quota</span>
-                        <span className="font-semibold text-white font-mono">
-                          {mailbox.sentToday || 0} / {mailbox.dailyLimit} sent
-                        </span>
-                      </div>
-                      <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/5">
-                        <div
-                          className={`h-full rounded-full transition-all duration-300 ${quotaPercent > 90 ? "bg-amber-500" : "bg-brand"
-                            }`}
-                          style={{ width: `${quotaPercent}%` }}
-                        />
-                      </div>
-                    </div>
+          {mailboxes.length === 0 ? (
+            <div className="px-6 py-14 text-center">
+              <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full border border-border bg-muted/60 text-brand">
+                <Mail className="h-5 w-5" strokeWidth={1.75} />
+              </div>
+              <h3 className="mt-3 text-sm font-semibold text-foreground">
+                No email accounts connected
+              </h3>
+              <p className="mx-auto mt-1 max-w-sm text-xs text-muted-foreground">
+                Connect Gmail, Outlook, or a custom SMTP server below to start sending personalized outreach.
+              </p>
+            </div>
+          ) : filteredMailboxes.length === 0 ? (
+            <div className="px-6 py-12 text-center">
+              <p className="text-sm font-medium text-foreground">No matching accounts</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Try clearing your search or switching status filters.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setStatusFilter("all");
+                  setSearchQuery("");
+                }}
+                className="mt-3 text-xs font-medium text-brand hover:underline"
+              >
+                Reset filters
+              </button>
+            </div>
+          ) : (
+            <>
+              {/* Desktop Column Header */}
+              <div className="hidden grid-cols-12 items-center gap-4 border-b border-border/60 bg-muted/30 px-5 py-2.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground md:grid">
+                <div className="col-span-5">Account</div>
+                <div className="col-span-2">Status</div>
+                <div className="col-span-2">Daily Quota</div>
+                <div className="col-span-1 text-right">Health</div>
+                <div className="col-span-2 text-right">Actions</div>
+              </div>
 
-                    {mailbox.health?.lastError && (() => {
-                      const errorDetails = parseMailboxError(mailbox.health.lastError, mailbox.provider);
-                      return (
-                        <div className="rounded-md border border-red-500/30 bg-red-500/10 p-3 sm:p-3 space-y-2">
-                          <div className="flex items-start gap-2.5">
-                            <AlertTriangle className="h-4 w-4 text-red-400 shrink-0 mt-0.5" />
-                            <div className="space-y-0.5 min-w-0 flex-1">
-                              <div className="flex items-center justify-between gap-2 flex-wrap">
-                                <p className="text-xs font-semibold text-red-300">
-                                  {errorDetails.title}
-                                </p>
-                                <span className="text-[10px] uppercase font-mono px-2 py-0.5 rounded-full bg-red-500/20 text-red-300 border border-red-500/30 font-medium">
-                                  Action Required
-                                </span>
-                              </div>
-                              <p className="text-xs text-red-200/90 leading-relaxed">
-                                {errorDetails.message}
+              {/* Rows */}
+              <div className="divide-y divide-border/60">
+                {filteredMailboxes.map((mailbox) => {
+                  const quotaPercent = Math.min(
+                    100,
+                    Math.round(((mailbox.sentToday || 0) / (mailbox.dailyLimit || 50)) * 100)
+                  );
+                  const isTesting =
+                    testConnectionMutation.isPending &&
+                    testConnectionMutation.variables === mailbox._id;
+                  const hasError = mailbox.status === "error" || Boolean(mailbox.health?.lastError);
+                  const isPaused = mailbox.status === "paused";
+                  const healthScore = mailbox.health?.score ?? 100;
+                  const errorDetails = hasError
+                    ? parseMailboxError(mailbox.health?.lastError, mailbox.provider)
+                    : null;
+
+                  return (
+                    <div
+                      key={mailbox._id}
+                      className="px-5 py-3.5 transition-colors hover:bg-accent/35"
+                    >
+                      <div className="grid grid-cols-1 items-center gap-3 md:grid-cols-12 md:gap-4">
+                        {/* Account */}
+                        <div className="flex min-w-0 items-center gap-3 md:col-span-5">
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-muted/40">
+                            {mailbox.provider === "gmail" ? (
+                              <GoogleIcon className="h-4 w-4" />
+                            ) : mailbox.provider === "outlook" ? (
+                              <OutlookIcon className="h-4 w-4" />
+                            ) : (
+                              <Server className="h-4 w-4 text-brand" strokeWidth={1.75} />
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <p className="truncate font-mono text-[13px] font-medium text-foreground">
+                                {mailbox.email}
                               </p>
-                              <p className="text-[11px] text-gray-300 leading-relaxed">
-                                {errorDetails.actionDescription}
+                              {mailbox.isDefault && (
+                                <span className="inline-flex items-center rounded-full border border-brand/25 bg-brand/10 px-1.5 py-0 text-[10px] font-medium text-brand">
+                                  Default
+                                </span>
+                              )}
+                            </div>
+                            <p className="truncate text-[11px] text-muted-foreground">
+                              {mailbox.name ? `${mailbox.name} · ` : ""}
+                              {mailbox.provider.toUpperCase()}
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* Status */}
+                        <div className="md:col-span-2">
+                          <span className="inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-card px-2 py-0.5 text-[11px] font-medium text-foreground">
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full ${
+                                hasError
+                                  ? "bg-destructive"
+                                  : isPaused
+                                  ? "bg-muted-foreground"
+                                  : "bg-emerald-600 dark:bg-emerald-400"
+                              }`}
+                            />
+                            {hasError ? "Action needed" : isPaused ? "Paused" : "Active"}
+                          </span>
+                        </div>
+
+                        {/* Daily Quota */}
+                        <div className="md:col-span-2">
+                          <div className="flex items-center justify-between text-[11px]">
+                            <span className="font-mono font-medium text-foreground tabular-nums">
+                              {mailbox.sentToday || 0} / {mailbox.dailyLimit}
+                            </span>
+                            <span className="font-mono text-muted-foreground tabular-nums">
+                              {quotaPercent}%
+                            </span>
+                          </div>
+                          <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                            <div
+                              className={`h-full rounded-full transition-all duration-300 ${
+                                quotaPercent > 90 ? "bg-amber-600" : "bg-brand"
+                              }`}
+                              style={{ width: `${quotaPercent}%` }}
+                            />
+                          </div>
+                        </div>
+
+                        {/* Health */}
+                        <div className="md:col-span-1 md:text-right">
+                          <span className="font-mono text-xs font-medium text-foreground tabular-nums">
+                            {healthScore}%
+                          </span>
+                        </div>
+
+                        {/* Actions */}
+                        <div className="flex items-center gap-1.5 md:col-span-2 md:justify-end">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => testConnectionMutation.mutate(mailbox._id)}
+                            disabled={isTesting}
+                            className="h-7 gap-1.5 rounded-md border-border bg-card px-2.5 text-xs font-medium text-foreground shadow-none hover:bg-accent hover:text-foreground"
+                          >
+                            <RefreshCw
+                              className={`h-3 w-3 text-muted-foreground ${
+                                isTesting ? "animate-spin text-brand" : ""
+                              }`}
+                            />
+                            {isTesting ? "Testing" : "Test"}
+                          </Button>
+
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <button
+                                type="button"
+                                aria-label={`Actions for ${mailbox.email}`}
+                                className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-border bg-card text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                              >
+                                <MoreHorizontal className="h-4 w-4" strokeWidth={1.75} />
+                              </button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent
+                              align="end"
+                              className="w-44 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-elev-2"
+                            >
+                              {errorDetails && (
+                                <DropdownMenuItem
+                                  onClick={() => handleActionByType(errorDetails.actionType, mailbox)}
+                                  className="cursor-pointer gap-2 rounded-md text-xs font-medium text-brand focus:bg-accent focus:text-brand"
+                                >
+                                  <KeyRound className="h-3.5 w-3.5" strokeWidth={1.75} />
+                                  {errorDetails.actionLabel}
+                                </DropdownMenuItem>
+                              )}
+                              <DropdownMenuItem
+                                onClick={() => togglePause(mailbox)}
+                                className="cursor-pointer gap-2 rounded-md text-xs focus:bg-accent"
+                              >
+                                {isPaused ? (
+                                  <>
+                                    <PlayCircle className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} />
+                                    Resume sending
+                                  </>
+                                ) : (
+                                  <>
+                                    <PauseCircle className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} />
+                                    Pause sending
+                                  </>
+                                )}
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onClick={() => openSettings(mailbox)}
+                                className="cursor-pointer gap-2 rounded-md text-xs focus:bg-accent"
+                              >
+                                <Settings className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} />
+                                Account settings
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator className="my-1 bg-border" />
+                              <DropdownMenuItem
+                                onClick={() => promptDelete(mailbox)}
+                                className="cursor-pointer gap-2 rounded-md text-xs text-destructive focus:bg-destructive/10 focus:text-destructive"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                                Disconnect
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </div>
+                      </div>
+
+                      {/* Inline compact error strip */}
+                      {errorDetails && (
+                        <div className="mt-3 flex flex-col gap-2 rounded-lg border border-destructive/25 bg-destructive/10 px-3.5 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+                          <div className="flex min-w-0 items-start gap-2.5">
+                            <AlertTriangle
+                              className="mt-0.5 h-3.5 w-3.5 shrink-0 text-destructive"
+                              strokeWidth={1.75}
+                            />
+                            <div className="min-w-0">
+                              <p className="text-xs font-semibold text-destructive">
+                                {errorDetails.title}
+                              </p>
+                              <p className="text-[11px] text-foreground/80">
+                                {errorDetails.message}
                               </p>
                             </div>
                           </div>
-                        </div>
-                      );
-                    })()}
-                  </div>
-
-                  {/* Actions Bar */}
-                  <div className="mt-2 flex items-center justify-between pt-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      {(mailbox.status === "error" || mailbox.health?.lastError) && (() => {
-                        const errorDetails = parseMailboxError(mailbox.health?.lastError, mailbox.provider);
-                        return (
                           <Button
                             type="button"
                             size="sm"
                             onClick={() => handleActionByType(errorDetails.actionType, mailbox)}
-                            className="h-8 gap-1.5 rounded-md bg-brand px-3 text-xs font-semibold text-white hover:bg-brand-400 shadow-none transition"
+                            className="h-7 shrink-0 rounded-md bg-brand px-2.5 text-xs font-semibold text-white shadow-none hover:bg-brand-400"
                           >
-                            {mailbox.provider === "gmail" ? (
-                              <GoogleIcon className="h-3.5 w-3.5" />
-                            ) : mailbox.provider === "outlook" ? (
-                              <OutlookIcon className="h-3.5 w-3.5" />
-                            ) : errorDetails.actionType === "configure_smtp" ? (
-                              <KeyRound className="h-3.5 w-3.5" />
-                            ) : (
-                              <RefreshCw className="h-3.5 w-3.5" />
-                            )}
                             {errorDetails.actionLabel}
                           </Button>
-                        );
-                      })()}
-
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => testConnectionMutation.mutate(mailbox._id)}
-                        disabled={isTesting}
-                        className="h-8 gap-1.5 rounded-md border border-white/15 bg-surface-900 text-xs text-gray-300 hover:bg-white/5 hover:text-white transition-colors"
-                      >
-                        <RefreshCw className={`h-3 w-3 ${isTesting ? "animate-spin text-brand" : ""}`} />
-                        {isTesting ? "Testing..." : "Test"}
-                      </Button>
-
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => togglePause(mailbox)}
-                        className="h-8 gap-1.5 rounded-md border border-white/15 bg-surface-900 text-xs text-gray-300 hover:bg-white/5 hover:text-white transition-colors"
-                      >
-                        {mailbox.status === "paused" ? (
-                          <>
-                            <PlayCircle className="h-3.5 w-3.5 text-gray-300" />
-                            Resume
-                          </>
-                        ) : (
-                          <>
-                            <PauseCircle className="h-3.5 w-3.5 text-gray-300" />
-                            Pause
-                          </>
-                        )}
-                      </Button>
+                        </div>
+                      )}
                     </div>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </section>
 
-                    <div className="flex items-center gap-1.5">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => openSettings(mailbox)}
-                        className="h-7 w-7 p-0 rounded-md border border-white/15 bg-surface-900 text-gray-300 hover:bg-white/5 hover:text-white transition-colors"
-                        title="Edit Settings"
-                      >
-                        <Settings className="h-3 w-3" />
-                      </Button>
-
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => promptDelete(mailbox)}
-                        className="h-7 w-7 p-0 rounded-md border border-gray-500/30 bg-gray-500/10 text-red-500 hover:bg-gray-500/20 hover:text-gray-300 transition-colors"
-                        title="Disconnect Account"
-                      >
-                        <Trash2 className="h-3 w-3" />
-                      </Button>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
+        {/* Quiet provider quick-connect strip (Chimp Mail RevenueWidget style) */}
+        <section className="rounded-xl border border-border bg-card p-5 shadow-elev-1">
+          <div className="mb-3.5 flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-[14px] font-semibold tracking-tight text-foreground">
+                Add another sending account
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                Scale outbound volume safely by rotating across multiple connected inboxes.
+              </p>
+            </div>
           </div>
-        )}
-      </section>
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            <button
+              type="button"
+              onClick={handleConnectGmail}
+              disabled={isOAuthRedirecting}
+              className="group flex items-center justify-between rounded-lg border border-border bg-card px-4 py-3 text-left transition-all hover:border-neutral-300 hover:bg-accent/40 disabled:opacity-50"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <GoogleIcon className="h-4 w-4 shrink-0" />
+                <div className="min-w-0">
+                  <p className="truncate text-[13px] font-semibold text-foreground">
+                    Google Workspace
+                  </p>
+                  <p className="truncate text-[11px] text-muted-foreground">OAuth 2.0</p>
+                </div>
+              </div>
+              <ArrowRight
+                className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground"
+                strokeWidth={1.75}
+              />
+            </button>
+
+            <button
+              type="button"
+              onClick={handleConnectOutlook}
+              disabled={isOAuthRedirecting}
+              className="group flex items-center justify-between rounded-lg border border-border bg-card px-4 py-3 text-left transition-all hover:border-neutral-300 hover:bg-accent/40 disabled:opacity-50"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <OutlookIcon className="h-4 w-4 shrink-0" />
+                <div className="min-w-0">
+                  <p className="truncate text-[13px] font-semibold text-foreground">
+                    Microsoft 365
+                  </p>
+                  <p className="truncate text-[11px] text-muted-foreground">OAuth 2.0</p>
+                </div>
+              </div>
+              <ArrowRight
+                className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground"
+                strokeWidth={1.75}
+              />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSmtpModalOpen(true)}
+              className="group flex items-center justify-between rounded-lg border border-border bg-card px-4 py-3 text-left transition-all hover:border-neutral-300 hover:bg-accent/40"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <Server className="h-4 w-4 shrink-0 text-brand" strokeWidth={1.75} />
+                <div className="min-w-0">
+                  <p className="truncate text-[13px] font-semibold text-foreground">
+                    Custom SMTP
+                  </p>
+                  <p className="truncate text-[11px] text-muted-foreground">
+                    SES, SendGrid, Mailgun
+                  </p>
+                </div>
+              </div>
+              <ArrowRight
+                className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground"
+                strokeWidth={1.75}
+              />
+            </button>
+          </div>
+        </section>
 
       {/* Connect Custom SMTP Modal */}
       <Dialog open={smtpModalOpen} onOpenChange={setSmtpModalOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] border border-white/10 bg-surface-900 p-0 text-white sm:rounded-xl overflow-y-auto [&>button]:text-slate-400 [&>button]:hover:text-white">
-          <DialogHeader className="space-y-1 border-b border-white/10 px-6 pb-4 pt-5 text-left">
-            <DialogTitle className="flex items-center gap-2 text-base sm:text-lg font-semibold text-white">
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto border border-border bg-card p-0 text-foreground shadow-elev-3 sm:rounded-xl">
+          <DialogHeader className="space-y-1 border-b border-border px-6 pb-4 pt-5 text-left">
+            <DialogTitle className="flex items-center gap-2 text-base font-semibold tracking-tight text-foreground sm:text-lg">
               Connect Custom Email (SMTP)
             </DialogTitle>
-            <DialogDescription className="text-xs text-gray-400">
+            <DialogDescription className="text-xs text-muted-foreground">
               Enter your email server details below. We&apos;ll test the connection before saving it securely.
             </DialogDescription>
           </DialogHeader>
 
           {/* SMTP Help Guide - Collapsible */}
-          <div className="border-b border-white/10">
+          <div className="border-b border-border">
             <button
               type="button"
               onClick={() => setSmtpHelpOpen(!smtpHelpOpen)}
-              className="flex w-full items-center justify-between px-6 text-left transition-colors hover:bg-white/[0.03]"
+              className="flex w-full items-center justify-between px-6 py-3 text-left transition-colors hover:bg-accent/50"
             >
-              <span className="flex items-center gap-2 text-xs -mt-4 py-3 font-medium text-brand-300">
-                <HelpCircle className="h-3.5 w-3.5" />
+              <span className="flex items-center gap-2 text-xs font-medium text-brand">
+                <HelpCircle className="h-3.5 w-3.5" strokeWidth={1.75} />
                 How to find your SMTP details?
               </span>
               {smtpHelpOpen ? (
-                <ChevronUp className="h-3.5 w-3.5 text-gray-500" />
+                <ChevronUp className="h-3.5 w-3.5 text-muted-foreground" />
               ) : (
-                <ChevronDown className="h-3.5 w-3.5 text-gray-500" />
+                <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
               )}
             </button>
 
@@ -881,8 +972,8 @@ export default function Mailboxes() {
                       type="button"
                       onClick={() => setSmtpHelpProvider(p.id)}
                       className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-all ${smtpHelpProvider === p.id
-                        ? "bg-white/10 text-white ring-1 ring-white/20"
-                        : "text-gray-400 hover:text-gray-200 hover:bg-white/5"
+                        ? "bg-accent text-foreground ring-1 ring-border"
+                        : "text-muted-foreground hover:text-foreground hover:bg-accent/50"
                         }`}
                       style={smtpHelpProvider === p.id ? { borderBottom: `2px solid ${p.color}` } : {}}
                     >
@@ -1068,10 +1159,10 @@ export default function Mailboxes() {
           </div>
 
           <form onSubmit={handleSmtpSubmit}>
-            <div className="space-y-3.5 px-6 py-5 -mt-5">
+            <div className="space-y-4 px-6 py-5">
               <div>
-                <label className="text-xs font-medium text-gray-300">
-                  Email Address <span className="text-red-400">*</span>
+                <label className="text-xs font-medium text-foreground">
+                  Email Address <span className="text-destructive">*</span>
                 </label>
                 <Input
                   type="email"
@@ -1079,12 +1170,12 @@ export default function Mailboxes() {
                   placeholder="name@company.com"
                   value={smtpForm.email}
                   onChange={(e) => setSmtpForm({ ...smtpForm, email: e.target.value })}
-                  className="mt-1 h-9 bg-surface-950 border-white/15 text-xs sm:text-sm text-white focus-visible:ring-brand-400/40 rounded-md"
+                  className="mt-1 h-9 rounded-md border-border bg-background text-xs text-foreground focus-visible:ring-ring/40 sm:text-sm"
                 />
               </div>
 
               <div>
-                <label className="text-xs font-medium text-gray-300">
+                <label className="text-xs font-medium text-foreground">
                   Sender Display Name
                 </label>
                 <Input
@@ -1092,14 +1183,14 @@ export default function Mailboxes() {
                   placeholder="e.g. Alex from Acme"
                   value={smtpForm.name}
                   onChange={(e) => setSmtpForm({ ...smtpForm, name: e.target.value })}
-                  className="mt-1 h-9 bg-surface-950 border-white/15 text-xs sm:text-sm text-white focus-visible:ring-brand-400/40 rounded-md"
+                  className="mt-1 h-9 rounded-md border-border bg-background text-xs text-foreground focus-visible:ring-ring/40 sm:text-sm"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-medium text-gray-300">
-                    SMTP Host <span className="text-red-400">*</span>
+                  <label className="text-xs font-medium text-foreground">
+                    SMTP Host <span className="text-destructive">*</span>
                   </label>
                   <Input
                     type="text"
@@ -1107,12 +1198,12 @@ export default function Mailboxes() {
                     placeholder="smtp.mailgun.org"
                     value={smtpForm.smtpHost}
                     onChange={(e) => setSmtpForm({ ...smtpForm, smtpHost: e.target.value })}
-                    className="mt-1 h-9 bg-surface-950 border-white/15 text-xs sm:text-sm text-white focus-visible:ring-brand-400/40 rounded-md"
+                    className="mt-1 h-9 rounded-md border-border bg-background text-xs text-foreground focus-visible:ring-ring/40 sm:text-sm"
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-medium text-gray-300">
-                    SMTP Port <span className="text-red-400">*</span>
+                  <label className="text-xs font-medium text-foreground">
+                    SMTP Port <span className="text-destructive">*</span>
                   </label>
                   <Input
                     type="number"
@@ -1120,25 +1211,25 @@ export default function Mailboxes() {
                     placeholder="587"
                     value={smtpForm.smtpPort}
                     onChange={(e) => setSmtpForm({ ...smtpForm, smtpPort: e.target.value })}
-                    className="mt-1 h-9 bg-surface-950 border-white/15 text-xs sm:text-sm text-white focus-visible:ring-brand-400/40 rounded-md"
+                    className="mt-1 h-9 rounded-md border-border bg-background text-xs text-foreground focus-visible:ring-ring/40 sm:text-sm"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-medium text-gray-300">SMTP Username</label>
+                  <label className="text-xs font-medium text-foreground">SMTP Username</label>
                   <Input
                     type="text"
                     placeholder="Same as email if blank"
                     value={smtpForm.smtpUser}
                     onChange={(e) => setSmtpForm({ ...smtpForm, smtpUser: e.target.value })}
-                    className="mt-1 h-9 bg-surface-950 border-white/15 text-xs sm:text-sm text-white focus-visible:ring-brand-400/40 rounded-md"
+                    className="mt-1 h-9 rounded-md border-border bg-background text-xs text-foreground focus-visible:ring-ring/40 sm:text-sm"
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-medium text-gray-300">
-                    SMTP Password <span className="text-red-400">*</span>
+                  <label className="text-xs font-medium text-foreground">
+                    SMTP Password <span className="text-destructive">*</span>
                   </label>
                   <Input
                     type="password"
@@ -1146,50 +1237,50 @@ export default function Mailboxes() {
                     placeholder="••••••••••••"
                     value={smtpForm.smtpPass}
                     onChange={(e) => setSmtpForm({ ...smtpForm, smtpPass: e.target.value })}
-                    className="mt-1 h-9 bg-surface-950 border-white/15 text-xs sm:text-sm text-white focus-visible:ring-brand-400/40 rounded-md"
+                    className="mt-1 h-9 rounded-md border-border bg-background text-xs text-foreground focus-visible:ring-ring/40 sm:text-sm"
                   />
                 </div>
               </div>
 
-              <div className="flex items-center justify-between pt-1 border-t border-white/5">
+              <div className="flex items-center justify-between border-t border-border/70 pt-3">
                 <div className="flex items-center gap-2">
                   <Checkbox
                     id="smtp-secure-toggle"
                     checked={smtpForm.smtpSecure}
                     onCheckedChange={(checked) => setSmtpForm({ ...smtpForm, smtpSecure: Boolean(checked) })}
                   />
-                  <label htmlFor="smtp-secure-toggle" className="text-xs text-gray-300 cursor-pointer select-none">
+                  <label htmlFor="smtp-secure-toggle" className="cursor-pointer select-none text-xs text-foreground">
                     Use SSL/TLS (Port 465)
                   </label>
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <span className="text-xs text-gray-400">Daily Limit:</span>
+                  <span className="text-xs text-muted-foreground">Daily Limit:</span>
                   <Input
                     type="number"
                     min="1"
                     max="2000"
                     value={smtpForm.dailyLimit}
                     onChange={(e) => setSmtpForm({ ...smtpForm, dailyLimit: e.target.value })}
-                    className="h-8 w-20 bg-surface-950 border-white/15 text-xs text-center text-white rounded-md"
+                    className="h-8 w-20 rounded-md border-border bg-background text-center font-mono text-xs text-foreground"
                   />
                 </div>
               </div>
             </div>
 
-            <DialogFooter className="border-t border-white/10 bg-surface-950/50 px-6 py-3.5 flex flex-row items-center justify-end gap-1">
+            <DialogFooter className="flex flex-row items-center justify-end gap-2 border-t border-border bg-muted/35 px-6 py-3.5">
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => setSmtpModalOpen(false)}
-                className="border-white/15 bg-white/5 text-xs sm:text-sm text-gray-300 hover:bg-white/10 hover:text-white rounded-md h-8"
+                className="h-8 rounded-md border-border bg-card text-xs font-medium text-foreground hover:bg-accent hover:text-foreground"
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
                 disabled={connectSmtpMutation.isPending}
-                className="bg-brand hover:bg-brand-400 text-white font-medium text-xs sm:text-sm shadow-none rounded-md h-8"
+                className="h-8 rounded-md bg-brand text-xs font-semibold text-white shadow-none hover:bg-brand-400"
               >
                 {connectSmtpMutation.isPending ? "Verifying & Saving..." : "Test & Connect"}
               </Button>
@@ -1200,30 +1291,30 @@ export default function Mailboxes() {
 
       {/* Settings Modal */}
       <Dialog open={settingsModalOpen} onOpenChange={setSettingsModalOpen}>
-        <DialogContent className="max-w-md border border-white/10 bg-surface-900 p-0 text-white sm:rounded-xl overflow-hidden [&>button]:text-slate-400 [&>button]:hover:text-white">
-          <DialogHeader className="space-y-1 border-b border-white/10 px-6 pb-4 pt-5 text-left">
-            <DialogTitle className="flex items-center gap-2 text-base sm:text-lg font-semibold text-white">
+        <DialogContent className="max-w-md overflow-hidden border border-border bg-card p-0 text-foreground shadow-elev-3 sm:rounded-xl">
+          <DialogHeader className="space-y-1 border-b border-border px-6 pb-4 pt-5 text-left">
+            <DialogTitle className="flex items-center gap-2 text-base font-semibold tracking-tight text-foreground sm:text-lg">
               Account Settings
             </DialogTitle>
-            <DialogDescription className="text-xs text-gray-400">
+            <DialogDescription className="text-xs text-muted-foreground">
               Update the sender name, daily send limit, and default account for {activeMailbox?.email}.
             </DialogDescription>
           </DialogHeader>
 
           <form onSubmit={handleSettingsSave}>
-            <div className="space-y-4 px-6 py-4 -mt-4">
+            <div className="space-y-4 px-6 py-5">
               <div>
-                <label className="text-xs font-medium text-gray-300">Sender Display Name</label>
+                <label className="text-xs font-medium text-foreground">Sender Display Name</label>
                 <Input
                   type="text"
                   value={settingsForm.name}
                   onChange={(e) => setSettingsForm({ ...settingsForm, name: e.target.value })}
-                  className="mt-1 h-9 bg-surface-950 border-white/15 text-xs sm:text-sm text-white rounded-md"
+                  className="mt-1 h-9 rounded-md border-border bg-background text-xs text-foreground sm:text-sm"
                 />
               </div>
 
               <div>
-                <label className="text-xs font-medium text-gray-300">
+                <label className="text-xs font-medium text-foreground">
                   Daily Send Limit (emails / day)
                 </label>
                 <Input
@@ -1232,14 +1323,14 @@ export default function Mailboxes() {
                   max="2000"
                   value={settingsForm.dailyLimit}
                   onChange={(e) => setSettingsForm({ ...settingsForm, dailyLimit: Number(e.target.value) || 0 })}
-                  className="mt-1 h-9 bg-surface-950 border-white/15 text-xs sm:text-sm text-white rounded-md"
+                  className="mt-1 h-9 rounded-md border-border bg-background font-mono text-xs text-foreground sm:text-sm"
                 />
-                <p className="mt-1 text-[11px] text-gray-400">
+                <p className="mt-1 text-[11px] text-muted-foreground">
                   Recommended safe limit: 50 emails/day for newly connected inboxes.
                 </p>
               </div>
 
-              <div className="space-y-3 pt-2 border-t border-white/5">
+              <div className="space-y-3 border-t border-border/70 pt-3">
                 <div className="flex items-center gap-2">
                   <Checkbox
                     id="settings-default-toggle"
@@ -1248,7 +1339,7 @@ export default function Mailboxes() {
                       setSettingsForm({ ...settingsForm, isDefault: Boolean(checked) })
                     }
                   />
-                  <label htmlFor="settings-default-toggle" className="text-xs text-gray-300 cursor-pointer select-none">
+                  <label htmlFor="settings-default-toggle" className="cursor-pointer select-none text-xs text-foreground">
                     Set as default sender for this workspace
                   </label>
                 </div>
@@ -1261,26 +1352,26 @@ export default function Mailboxes() {
                       setSettingsForm({ ...settingsForm, warmupEnabled: Boolean(checked) })
                     }
                   />
-                  <label htmlFor="settings-warmup-toggle" className="text-xs text-gray-300 cursor-pointer select-none">
+                  <label htmlFor="settings-warmup-toggle" className="cursor-pointer select-none text-xs text-foreground">
                     Enable automated gradual warmup schedule
                   </label>
                 </div>
               </div>
             </div>
 
-            <DialogFooter className="border-t border-white/10 bg-surface-950/50 px-6 py-3.5 flex flex-row items-center justify-end gap-1">
+            <DialogFooter className="flex flex-row items-center justify-end gap-2 border-t border-border bg-muted/35 px-6 py-3.5">
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => setSettingsModalOpen(false)}
-                className="border-white/15 bg-white/5 text-xs sm:text-xs text-gray-300 hover:bg-white/10 hover:text-white rounded-md h-8"
+                className="h-8 rounded-md border-border bg-card text-xs font-medium text-foreground hover:bg-accent hover:text-foreground"
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
                 disabled={updateSettingsMutation.isPending}
-                className="bg-brand hover:bg-brand-400 text-white font-medium text-xs sm:text-xs shadow-none rounded-md h-8"
+                className="h-8 rounded-md bg-brand text-xs font-semibold text-white shadow-none hover:bg-brand-400"
               >
                 {updateSettingsMutation.isPending ? "Saving..." : "Save Settings"}
               </Button>
@@ -1299,6 +1390,7 @@ export default function Mailboxes() {
         isDeleting={deleteMailboxMutation.isPending}
         onConfirm={handleDeleteConfirm}
       />
+      </div>
     </div>
   );
 }
